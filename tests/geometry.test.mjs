@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM} from '../src/calc.mjs';
-import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, limitAngle, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS} from '../src/make.mjs';
+import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, limitAngle, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
 
@@ -96,33 +96,47 @@ for (const [sx, sy] of corners) {
   for (const p of arc) radiusErr = Math.max(radiusErr, Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - BASE_CORNER_R));
 }
 ok(arcCount >= BASE_CORNER_SEGS - 1 && radiusErr < 0.03, `A1 四角圓角點數最少 ${arcCount}、半徑誤差 ${radiusErr.toFixed(3)} mm`);
-const cornerHoles = basePart.holes.filter(h => {
+const feat = baseFeatures(spec);
+const boxOf = h => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of h) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
-  return x1 - x0 > 40 && y1 - y0 > 40;
-});
-let holeGap = Infinity, holeSizeErr = 0, holeRadErr = 0;
-for (const h of cornerHoles) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of h) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
-  holeSizeErr = Math.max(holeSizeErr, Math.abs(x1 - x0 - 59), Math.abs(y1 - y0 - 59));
-  const rad = 11.8;
-  const centers = [[x1 - rad, y0 + rad], [x1 - rad, y1 - rad], [x0 + rad, y1 - rad], [x0 + rad, y0 + rad]];
+  return {x0, y0, x1, y1, w: x1 - x0, h: y1 - y0};
+};
+const windows = feat.windows.map(boxOf);
+let winRadErr = 0;
+for (const h of feat.windows) {
+  const b = boxOf(h);
+  const rad = 25;
+  const centers = [[b.x1 - rad, b.y0 + rad], [b.x1 - rad, b.y1 - rad], [b.x0 + rad, b.y1 - rad], [b.x0 + rad, b.y0 + rad]];
   for (const [cx, cy] of centers) {
-    const arc = h.filter(p => Math.hypot(p[0] - cx, p[1] - cy) < rad + 0.2);
-    for (const p of arc) holeRadErr = Math.max(holeRadErr, Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - rad));
+    const arc = h.filter(p => Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - rad) < 0.2);
+    for (const p of arc) winRadErr = Math.max(winRadErr, Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - rad));
   }
-  holeGap = Math.min(holeGap, polyGap(h, basePart.outline));
 }
-ok(basePart.holes.length === 12 && cornerHoles.length === 4 && holeSizeErr < 0.05 && holeRadErr < 0.05 && Math.abs(holeGap - 18) < 0.05, `A1 孔數 ${basePart.holes.length}，角孔 ${cornerHoles.length} 個 ${holeSizeErr < 0.05 ? '59×59' : '尺寸不對'} R11.8 誤差 ${holeRadErr.toFixed(3)}，到圓角 ${holeGap.toFixed(2)} mm`);
+ok(basePart.holes.length === 12 && windows.length === 4 && windows.every(b => Math.abs(b.w - 150) < 0.05 && Math.abs(b.h - 150) < 0.05) && winRadErr < 0.05, `A1 孔數 ${basePart.holes.length}，窗 ${windows.length} 個 150×150 R25 誤差 ${winRadErr.toFixed(3)}`);
+ok(Math.abs(feat.win.frame - 30) < 0.01 && Math.abs(feat.win.cross - 80) < 0.01 && Math.abs(feat.gussetGap - 37.4) < 0.3 && Math.abs(feat.columnGap - 42.8) < 0.5 && feat.collarGap > 0 && !feat.warnings.length && !fitWarnings(spec).some(w => w.includes('不到 10') || w.includes('碰到')), `框寬 ${feat.win.frame} 十字寬 ${feat.win.cross} 補強片槽 ${feat.gussetGap.toFixed(2)} 立柱槽 ${feat.columnGap.toFixed(2)} 套框 ${feat.collarGap.toFixed(2)} 警告 ${feat.warnings.length}`);
+const forced = baseCutWarnings(9.4, 0);
+ok(forced.some(w => w.includes('9.4') && w.includes('不到 10')) && forced.some(w => w.includes('碰到')), '榫槽離窗不到 10 mm、套框碰到窗時會警告');
 const bags = basePart.eng.filter(e => e.label === '沙袋');
-let bagDist = Infinity;
+let bagWin = Infinity, bagSlot = Infinity, bagEdge = Infinity;
 for (const b of bags) {
   const poly = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
-  for (const h of cornerHoles) bagDist = Math.min(bagDist, polyGap(poly, h));
+  for (const h of feat.windows) bagWin = Math.min(bagWin, polyGap(poly, h));
+  for (const h of [...feat.columnSlots, ...feat.gussetSlots]) bagSlot = Math.min(bagSlot, polyGap(poly, h));
+  bagEdge = Math.min(bagEdge, halfB - Math.max(Math.abs(b.x), Math.abs(b.y), Math.abs(b.x + b.w), Math.abs(b.y + b.h)));
 }
-ok(bags.length === 4 && bags.every(b => (b.w === 240 && b.h === 61) || (b.w === 61 && b.h === 240)) && Math.abs(bagDist - 23) < 0.05, `沙袋框 ${bags.length} 個，離角孔 ${bagDist.toFixed(2)} mm`);
-console.log(`量測 A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)} 圓角 R${BASE_CORNER_R} 每角至少 ${arcCount} 點 半徑誤差 ${radiusErr.toFixed(3)} 孔數 ${basePart.holes.length} 角孔 59×59 R11.8 到外框 ${holeGap.toFixed(2)} mm 沙袋框離角孔 ${bagDist.toFixed(2)} mm`);
+const bagOk = bags.length === 4 && bags.every(b => {
+  const a = Math.min(b.w, b.h), c = Math.max(b.w, b.h);
+  return Math.abs(a - 64) < 0.05 && Math.abs(c - 103.8) < 0.05;
+});
+ok(bagOk && bagEdge >= 7.95 && bagWin >= 7.95 && bagSlot >= 7.95, `沙袋框 ${bags.length} 個 ${bags[0] ? bags[0].w + '×' + bags[0].h : ''} 離板邊 ${bagEdge.toFixed(2)} 離窗 ${bagWin.toFixed(2)} 離榫槽 ${bagSlot.toFixed(2)}`);
+for (const base of [400, 600]) {
+  const sized = baseFeatures(compute({base}));
+  const sizedBox = boxOf(sized.windows[0]);
+  const expect = base / 2 - 70;
+  ok(Math.abs(sizedBox.w - expect) < 0.05 && Math.abs(sized.gussetGap - feat.gussetGap) < 0.05 && Math.abs(sized.columnGap - feat.columnGap) < 0.05 && !sized.warnings.length, `A1 邊長 ${base} 窗 ${sizedBox.w.toFixed(1)}×${sizedBox.h.toFixed(1)} 補強片槽 ${sized.gussetGap.toFixed(2)} 立柱槽 ${sized.columnGap.toFixed(2)}`);
+}
+console.log(`量測 A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)} 圓角 R${BASE_CORNER_R} 每角至少 ${arcCount} 點 半徑誤差 ${radiusErr.toFixed(3)} 窗 150×150 R25 框寬 30 十字寬 80 補強片槽 ${feat.gussetGap.toFixed(2)} 立柱槽 ${feat.columnGap.toFixed(2)} 沙袋 ${bags[0].w}×${bags[0].h} 離板邊 ${bagEdge.toFixed(2)} 離窗 ${bagWin.toFixed(2)} 離榫槽 ${bagSlot.toFixed(2)}`);
 console.log(`量測 7mm ${g7.sheets.length} 張 利用率 ${(g7.sheets[0].util * 100).toFixed(1)}%　5mm ${g5.sheets.length} 張 利用率 ${(g5.sheets[0].util * 100).toFixed(1)}% 底座對角仍用直角 ${spec.env.baseR.toFixed(2)} mm`);
 
 const M = await Module();

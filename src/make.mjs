@@ -3,7 +3,10 @@ import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
   HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, PIN_R, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
+  BASE_CORNER_R, BASE_CROSS, baseWindowSize,
 } from './calc.mjs';
+
+export {BASE_CORNER_R};
 
 const r2 = v => Math.round(v * 100) / 100;
 
@@ -54,8 +57,7 @@ export function rect(x0, y0, x1, y1) {
   return ccw([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 }
 
-/** A1 外框圓角。雷切、俯視和 3D 用同一條折線，每角至少 12 段。 */
-export const BASE_CORNER_R = 10;
+/** 圓角矩形。A1 外框和象限窗共用同一條折線，雷切、俯視和 3D 一致。每角至少 12 段。 */
 export const BASE_CORNER_SEGS = 16;
 
 export function roundedRect(x0, y0, x1, y1, r = BASE_CORNER_R, segs = BASE_CORNER_SEGS) {
@@ -155,43 +157,12 @@ function svgCircle(cx, cy, r) {
 
 /** 每個零件：local polys、holes、engrave、bbox、放到圖紙的 draw。 */
 export function laserParts(spec) {
-  const T = spec.T;
   const parts = [];
   const push = (p) => parts.push(p);
 
-  const half = spec.params.base / 2;
-  const basePts = roundedRect(-half, -half, half, half);
-  const baseHoles = [];
-  const slotW = COL_TENON_W + 0.4, slotT = spec.params.slotFit;
-  const cWall = spec.OUT / 2 - T / 2;
-  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-    const cx = dx * cWall, cy = dy * cWall;
-    if (dy !== 0) baseHoles.push(rect(cx - slotW / 2, cy - slotT / 2, cx + slotW / 2, cy + slotT / 2));
-    else baseHoles.push(rect(cx - slotT / 2, cy - slotW / 2, cx + slotT / 2, cy + slotW / 2));
-  }
-  const g0 = spec.OUT / 2, g1 = g0 + GUSSET_LEG;
-  const gt0 = (g0 + g1) / 2 - (GUSSET_TENON + 0.4) / 2;
-  const gt1 = gt0 + GUSSET_TENON + 0.4;
-  for (const [sx, sy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-    if (sy !== 0) baseHoles.push(rect(-slotT / 2, sy > 0 ? gt0 : -gt1, slotT / 2, sy > 0 ? gt1 : -gt0));
-    else baseHoles.push(rect(sx > 0 ? gt0 : -gt1, -slotT / 2, sx > 0 ? gt1 : -gt0, slotT / 2));
-  }
-  const inner = Math.max(130, spec.gussetOuter + 8);
-  const outer = half - 18;
-  const holeSize = outer - inner;
-  const engrave = [];
-  if (holeSize >= 36) {
-    const rad = Math.min(12, holeSize / 5);
-    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const x = sx > 0 ? inner : -outer, y = sy > 0 ? inner : -outer;
-      baseHoles.push(roundPoly(x, y, holeSize, holeSize, rad));
-    }
-    // 沙袋框放在四邊中間的實心帶。寬度停在角孔內側，深度停在角孔外緣與板邊之間。
-    engrave.push(...sandbagMarks(half, inner));
-  }
-  engrave.push({kind: 'cross', x: 0, y: 0, s: 12});
-  engrave.push({kind: 'text', text: `A1 ${spec.params.base}×${spec.params.baseT}`, x: 0, y: 28});
-  push(part('base', `A1 底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, basePts, baseHoles, engrave, 'A1'));
+  const feat = baseFeatures(spec);
+  const engrave = [...feat.bags, {kind: 'cross', x: 0, y: 0, s: 12}, {kind: 'text', text: `A1 ${spec.params.base}×${spec.params.baseT}`, x: 0, y: 28}];
+  push(part('base', `A1 底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, feat.outline, [...feat.columnSlots, ...feat.gussetSlots, ...feat.windows], engrave, 'A1'));
 
   const wOut = wallOutline(spec);
   for (let i = 0; i < 2; i++) push(part('wall-slot-' + i, 'B1 壁板・有槽', 1, wOut, wallHoles(spec, 'slot'), [{kind: 'text', text: 'B1 上·槽', x: 0, y: spec.wallLen - 14}], 'B1'));
@@ -236,37 +207,99 @@ export function laserParts(spec) {
   return parts;
 }
 
-function roundPoly(x, y, w, h, rad) {
-  const r = Math.min(rad, w / 3, h / 3);
-  const n = 6;
-  const pts = [];
-  const corners = [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI]];
-  for (const [cx, cy, a0] of corners) {
-    for (let i = 0; i <= n; i++) {
-      const a = a0 + (Math.PI / 2) * (i / n);
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 < 1e-12 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function pointInPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function polyDist(a, b) {
+  if (a.some(p => pointInPoly(p[0], p[1], b)) || b.some(p => pointInPoly(p[0], p[1], a))) return 0;
+  let d = Infinity;
+  for (const p of a) for (let i = 0; i < b.length; i++) d = Math.min(d, segDist(p[0], p[1], b[i][0], b[i][1], b[(i + 1) % b.length][0], b[(i + 1) % b.length][1]));
+  for (const p of b) for (let i = 0; i < a.length; i++) d = Math.min(d, segDist(p[0], p[1], a[i][0], a[i][1], a[(i + 1) % a.length][0], a[(i + 1) % a.length][1]));
+  return d;
+}
+function minGap(holes, windows) {
+  let d = Infinity;
+  for (const h of holes) for (const w of windows) d = Math.min(d, polyDist(h, w));
+  return d;
+}
+
+/** A1 的外框、八個榫槽、四個象限窗和沙袋框。窗挖下的料不拿去排其他零件。 */
+export function baseFeatures(spec) {
+  const half = spec.params.base / 2;
+  const outline = roundedRect(-half, -half, half, half);
+  const slotW = COL_TENON_W + 0.4, slotT = spec.params.slotFit;
+  const cWall = spec.OUT / 2 - spec.T / 2;
+  const columnSlots = [];
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const cx = dx * cWall, cy = dy * cWall;
+    if (dy !== 0) columnSlots.push(rect(cx - slotW / 2, cy - slotT / 2, cx + slotW / 2, cy + slotT / 2));
+    else columnSlots.push(rect(cx - slotT / 2, cy - slotW / 2, cx + slotT / 2, cy + slotW / 2));
+  }
+  const g0 = spec.OUT / 2, g1 = g0 + GUSSET_LEG;
+  const gt0 = (g0 + g1) / 2 - (GUSSET_TENON + 0.4) / 2;
+  const gt1 = gt0 + GUSSET_TENON + 0.4;
+  const gussetSlots = [];
+  for (const [sx, sy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    if (sy !== 0) gussetSlots.push(rect(-slotT / 2, sy > 0 ? gt0 : -gt1, slotT / 2, sy > 0 ? gt1 : -gt0));
+    else gussetSlots.push(rect(sx > 0 ? gt0 : -gt1, -slotT / 2, sx > 0 ? gt1 : -gt0, slotT / 2));
+  }
+  const win = baseWindowSize(spec.params.base);
+  const windows = [];
+  if (win.size >= 4) {
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x0 = sx > 0 ? win.inner : -win.outer;
+      const y0 = sy > 0 ? win.inner : -win.outer;
+      const x1 = sx > 0 ? win.outer : -win.inner;
+      const y1 = sy > 0 ? win.outer : -win.inner;
+      windows.push(roundedRect(x0, y0, x1, y1, win.r));
     }
   }
-  return ccw(pts);
+  const bags = sandbagMarks(half, gt1);
+  const columnGap = windows.length ? minGap(columnSlots, windows) : Infinity;
+  const gussetGap = windows.length ? minGap(gussetSlots, windows) : Infinity;
+  const collar = rect(-COLLAR / 2, -COLLAR / 2, COLLAR / 2, COLLAR / 2);
+  const collarGap = windows.length ? minGap([collar], windows) : Infinity;
+  const tenonGap = Math.min(columnGap, gussetGap);
+  const warnings = baseCutWarnings(tenonGap, collarGap);
+  return {outline, columnSlots, gussetSlots, windows, bags, columnGap, gussetGap, collarGap, tenonGap, warnings, win};
 }
 
-/** 四邊中間各一個沙袋框。框的外緣離板邊 8 mm，內緣離角孔 8 mm，左右也不壓到角孔。 */
-function sandbagMarks(half, inner) {
+/** 榫槽離窗不到 10 mm，或 A3 套框碰到窗時，給頁面用的警告。門檻不另調。 */
+export function baseCutWarnings(tenonGap, collarGap) {
+  const warnings = [];
+  if (tenonGap < 10) warnings.push(`A1 底板的榫槽離圓角窗最近 ${tenonGap.toFixed(1)} mm，不到 10 mm。`);
+  if (collarGap < 0.05) warnings.push(`A3 柱腳框 ${COLLAR}×${COLLAR} 的範圍碰到 A1 底板的圓角窗。`);
+  return warnings;
+}
+
+/** 四邊中間各一個沙袋框，落在十字末端和外框的木頭上。離板邊、窗邊、榫槽都至少 8 mm，並在這個範圍裡盡量放大。 */
+function sandbagMarks(half, tenonOuter) {
   const edge = 8;
-  const depth = half - inner - 2 * edge;
+  const width = r2(BASE_CROSS / 2 - edge) * 2;
+  if (width < 12) return [];
+  const stop = r2(tenonOuter + edge);
+  const outer = r2(-(half - edge));
+  const depth = r2(-stop - outer);
   if (depth < 12) return [];
-  const width = Math.min(240, 2 * (inner - edge));
-  if (width < 36) return [];
-  const x0 = -width / 2;
-  const outer = -(half - edge);
+  const x0 = r2(-width / 2);
   return [
     {kind: 'rect', x: x0, y: outer, w: width, h: depth, label: '沙袋'},
-    {kind: 'rect', x: x0, y: inner + edge, w: width, h: depth, label: '沙袋'},
+    {kind: 'rect', x: x0, y: stop, w: width, h: depth, label: '沙袋'},
     {kind: 'rect', x: outer, y: x0, w: depth, h: width, label: '沙袋'},
-    {kind: 'rect', x: inner + edge, y: x0, w: depth, h: width, label: '沙袋'},
+    {kind: 'rect', x: stop, y: x0, w: depth, h: width, label: '沙袋'},
   ];
 }
-
 /** Ø20 圓孔和左側 20×8 長槽合成一個外框，中間不再留一段空切線。 */
 export function wireOpening() {
   const r = 10, y = 4, xSlot = -28;
@@ -387,7 +420,7 @@ export const STOCKS = stocksOf(DEFAULTS);
 
 /** 底板邊長、壁板長度放不進目前板材時的提示。壁板比短邊長、但仍放得進長邊時也會提示。 */
 export function fitWarnings(spec, stocks = stocksOf(spec.params)) {
-  const warns = [];
+  const warns = [...baseFeatures(spec).warnings];
   const s7 = stocks.find(s => s.thick === 7);
   const s5 = stocks.find(s => s.thick === 5);
   if (s7) {

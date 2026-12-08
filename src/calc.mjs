@@ -32,6 +32,11 @@ export const GUSSET_H = 115;
 export const GUSSET_TENON = 40;
 export const COLLAR = 70;
 export const COL_TENON_W = 20;
+/** A1 外框圓角、外框寬、十字全寬、象限窗圓角。邊長 400–600 時這四個數固定。 */
+export const BASE_CORNER_R = 10;
+export const BASE_FRAME = 30;
+export const BASE_CROSS = 80;
+export const BASE_WINDOW_R = 25;
 export const DIA_TENON_W = 10;
 export const DIA_HOLE = 20;
 export const WIRE = {h: 20};
@@ -147,6 +152,34 @@ export function wireHole(baseTop, T, tube, slotFit) {
   return {x0, y0, x1, y1, w: round1(x1 - x0), h: round1(y1 - y0)};
 }
 export function round2(v) { return Math.round(v * 100) / 100; }
+
+function roundRectArea(w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  return w * h - (4 - Math.PI) * rad * rad;
+}
+
+/** 象限窗的內緣、外緣與邊長。內緣在軸向外 40 mm，外緣離板邊 30 mm。 */
+export function baseWindowSize(base) {
+  const half = base / 2;
+  const inner = BASE_CROSS / 2;
+  const outer = half - BASE_FRAME;
+  const size = outer - inner;
+  const r = Math.min(BASE_WINDOW_R, Math.max(0, size / 2));
+  return {half, inner, outer, size, frame: BASE_FRAME, cross: BASE_CROSS, r};
+}
+
+/** 八個榫槽的開口面積，mm²。立柱槽 4、補強片槽 4，寬度含 0.4 mm 配合。 */
+export function baseTenonArea(slotFit) {
+  return 4 * slotFit * ((COL_TENON_W + 0.4) + (GUSSET_TENON + 0.4));
+}
+
+/** A1 實際板面積，mm²。外框圓角、四個圓角窗和榫槽都扣掉，不再乘 0.70。 */
+export function baseNetAreaMm2(base, slotFit) {
+  const g = baseWindowSize(base);
+  const outline = roundRectArea(base, base, BASE_CORNER_R);
+  const wins = g.size > 1 ? 4 * roundRectArea(g.size, g.size, g.r) : 0;
+  return outline - wins - baseTenonArea(slotFit);
+}
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
 export function shaftH(gear) { return gear === '30' ? SHAFT_30 : SHAFT_25; }
@@ -322,15 +355,18 @@ export function compute(input = {}, opt = {}) {
   const tailBot = round1(tailTop - p.tailH);
   const gussetOuter = OUT / 2 + GUSSET_LEG;
 
-  // ── 質量（calcD 同式；塔頂板用實際邊長）──
+  // ── 質量（塔頂板用實際邊長）──
+  // legacy 的 A1 仍用 calcD 的整板 × 0.70，才能對上 calcD.json。
+  // 目前的底板改用實際板面積（外框圓角、四個圓角窗、八個榫槽），不再乘 0.70。
   const rho = p.density;
   const cm3 = (mm3) => mm3 / 1000;
   const openArea = 20 * 8 + Math.PI * 10 * 10;
   const deckNet = DECK * DECK - openArea;
+  const baseMm2 = legacy ? p.base * p.base * 0.70 : baseNetAreaMm2(p.base, p.slotFit);
   const wood = {
     'B1–B3 壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
     'B4 隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
-    'A1 底板': cm3(p.base * p.base * baseTop) * 0.70 * rho,
+    'A1 底板': cm3(baseMm2 * baseTop) * rho,
     'A2 補強片': 4 * cm3((GUSSET_LEG * GUSSET_H / 2) * T) * rho,
     'A3 柱腳框': cm3((COLLAR * COLLAR - (OUT + 0.4) * (OUT + 0.4)) * T) * rho,
     '木工膠': GLUE_G,

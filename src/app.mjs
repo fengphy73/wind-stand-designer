@@ -4,6 +4,7 @@ import Module from 'manifold-3d';
 import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
   HUB_R, ROTOR_X, YAW_LIMIT, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM,
+  BASE_FRAME, BASE_CROSS, BASE_WINDOW_R,
 } from './calc.mjs';
 import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, gearCorrectionSvg, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
 import {meshArrays, binarySTL, makeZip, edgeCheck} from './mesh.mjs';
@@ -248,7 +249,7 @@ function paint2d() {
     ${warns.map(w => `<div class="warn">${w}</div>`).join('') || '<div class="oknote">以轉盤頂面為準，葉尖、尾翼、底座角與最高點都在 Ø100 cm × 高 100 cm 圓柱內。</div>'}
     ${ground}
     <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離 A1 底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm。葉尖到 A1 底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（A1 底板頂面到 C3 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
-    <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
+    <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}，外框四角 R10。四個象限各一個圓角窗，外框寬 ${BASE_FRAME} mm，十字寬 ${BASE_CROSS} mm，窗角 R${BASE_WINDOW_R}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
     <p class="note">出線孔在標了「B2 上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠 A2 也至少留 3 mm。離 A1 底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過 A3 柱腳框。上緣沒有再抬高，離下方 B4 底緣只剩 3 mm。</p>
     <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。D1 齒輪底板・加長才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。D2 尾桿厚 ${BOOM.thick} mm，底面貼在 D1 頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
     <p class="note">${spec.turnNote} C1 轉盤上板 130×130×${state.deckT}，M4 沉頭鎖上框（十字），對角 Ø10 讓位。D1 齒輪底板・加長用 C1 的 4 顆 M4 鎖上，可以整組拆下，孔對離前緣 55／135。C2 轉盤下板鎖下框（對角），十字 Ø12 讓套筒。C3 柱頂板的方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），榫用來定位，不用另外開槽，C2 壓在榫頂上面。C4 限位塊黏在 C2，擋銷距中心 58 mm。</p>

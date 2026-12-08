@@ -31,7 +31,7 @@ try {
   ok(text.includes('2.74'), '畫面上有 calcD 對照 2.74');
   ok(/葉尖最大半徑/.test(text) && /安全係數/.test(text), '摘要有葉尖半徑與安全係數');
   const sf4 = await page.$eval('[data-k="sf4"]', el => el.textContent);
-  ok(Number(sf4) > 1.5, `預設 4 m/s 係數 ${sf4} 大於 1.5`);
+  ok(Number(sf4) < 1.5 && text.includes('未達 1.5'), `預設 4 m/s 係數 ${sf4}，頁面標未達 1.5`);
   const laserTitle = await page.$eval('#laser-title', el => el.textContent);
   const heading = await page.$eval('header h1', el => el.textContent);
   await (await page.$('header')).screenshot({path: `${outDir}/00-header.png`});
@@ -42,7 +42,7 @@ try {
   ok(!text.includes('壁板長到'), '預設主軸高度沒有超出提示');
   ok(text.includes('440×440×7'), '摘要寫出底板 440×440×7');
   const total = await page.$eval('[data-k="total"]', el => el.textContent.trim());
-  ok(total === '1769', '畫面上的整機重量 ' + total);
+  ok(total === '1627', '畫面上的整機重量 ' + total);
   ok(text.includes('2 片') && text.includes('總厚 10'), '摘要寫出兩片各 5 mm');
   const shots = [
     ['01-summary', '#summary'],

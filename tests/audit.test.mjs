@@ -135,7 +135,10 @@ for (const b of bags) {
   for (const h of base.holes) bagDist = Math.min(bagDist, minDist(poly, h));
 }
 const edgeGap = spec.params.base / 2 - Math.max(...bags.flatMap(b => [Math.abs(b.x), Math.abs(b.y), Math.abs(b.x + b.w), Math.abs(b.y + b.h)]));
-ok(bags.length === 4 && bags.every(b => (b.w === 240 && b.h === 61) || (b.w === 61 && b.h === 240)), `沙袋框 ${bags.length} 個`);
+ok(bags.length === 4 && bags.every(b => {
+  const a = Math.min(b.w, b.h), c = Math.max(b.w, b.h);
+  return Math.abs(a - 64) < 0.05 && Math.abs(c - 103.8) < 0.05;
+}), `沙袋框 ${bags.length} 個 ${bags.map(b => b.w + '×' + b.h).join('、')}`);
 ok(bagDist >= 8, `沙袋框離孔最近 ${bagDist.toFixed(2)} mm`);
 ok(edgeGap >= 7.5 && edgeGap <= 8.5, `沙袋框離板邊 ${edgeGap.toFixed(2)} mm`);
 
