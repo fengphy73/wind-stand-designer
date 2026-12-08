@@ -54,6 +54,33 @@ export function rect(x0, y0, x1, y1) {
   return ccw([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 }
 
+/** A1 外框圓角。雷切、俯視和 3D 用同一條折線，每角至少 12 段。 */
+export const BASE_CORNER_R = 10;
+export const BASE_CORNER_SEGS = 16;
+
+export function roundedRect(x0, y0, x1, y1, r = BASE_CORNER_R, segs = BASE_CORNER_SEGS) {
+  const left = Math.min(x0, x1), right = Math.max(x0, x1);
+  const bottom = Math.min(y0, y1), top = Math.max(y0, y1);
+  const w = right - left, h = top - bottom;
+  const rad = Math.min(Math.max(0, r), w / 2, h / 2);
+  const n = Math.max(12, segs);
+  if (rad < 0.05) return rect(left, bottom, right, top);
+  const corners = [
+    [right - rad, bottom + rad, -Math.PI / 2],
+    [right - rad, top - rad, 0],
+    [left + rad, top - rad, Math.PI / 2],
+    [left + rad, bottom + rad, Math.PI],
+  ];
+  const pts = [];
+  for (const [cx, cy, a0] of corners) {
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (Math.PI / 2) * (i / n);
+      pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+    }
+  }
+  return ccw(pts);
+}
+
 export function wallHoles(spec, kind) {
   const holes = [];
   const sw = DIA_TENON_W + 0.2, sh = spec.params.slotFit;
@@ -132,7 +159,8 @@ export function laserParts(spec) {
   const parts = [];
   const push = (p) => parts.push(p);
 
-  const basePts = rect(-spec.params.base / 2, -spec.params.base / 2, spec.params.base / 2, spec.params.base / 2);
+  const half = spec.params.base / 2;
+  const basePts = roundedRect(-half, -half, half, half);
   const baseHoles = [];
   const slotW = COL_TENON_W + 0.4, slotT = spec.params.slotFit;
   const cWall = spec.OUT / 2 - T / 2;
@@ -148,7 +176,6 @@ export function laserParts(spec) {
     if (sy !== 0) baseHoles.push(rect(-slotT / 2, sy > 0 ? gt0 : -gt1, slotT / 2, sy > 0 ? gt1 : -gt0));
     else baseHoles.push(rect(sx > 0 ? gt0 : -gt1, -slotT / 2, sx > 0 ? gt1 : -gt0, slotT / 2));
   }
-  const half = spec.params.base / 2;
   const inner = Math.max(130, spec.gussetOuter + 8);
   const outer = half - 18;
   const holeSize = outer - inner;

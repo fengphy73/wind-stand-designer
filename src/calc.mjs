@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.2 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.3 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -375,6 +375,7 @@ export function compute(input = {}, opt = {}) {
   // 包絡
   const tipR = Math.hypot(Rmm, OVERHANG);
   const tailR = p.tailArm + p.tailLen / 2;
+  // 底座對角仍用直角方板計算。外框圓角後實際最遠點較近，這個值比較保守。
   const baseR = (p.base / 2) * Math.SQRT2;
   const topZ = Math.max(p.hubZ + Rmm, tailTop, gearTop);
   const env = {

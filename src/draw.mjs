@@ -3,7 +3,7 @@ import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
   HUB_R, OVERHANG, ROTOR_X, TURN, YAW_LIMIT,
 } from './calc.mjs';
-import {gussetPoly, laserParts, wallOutline} from './make.mjs';
+import {gussetPoly, laserParts, roundedRect, wallOutline} from './make.mjs';
 
 const fmt = (v, d = 0) => Number(v).toFixed(d);
 const bad = '#b42318';
@@ -207,8 +207,8 @@ export function topView(spec, yaw = 0) {
   const gap0 = YAW_LIMIT * Math.PI / 180, gap1 = (360 - YAW_LIMIT) * Math.PI / 180;
   d.raw(`<path d="M${proj(Math.cos(gap0) * CYL_R, Math.sin(gap0) * CYL_R).join(' ')} A${CYL_R} ${CYL_R} 0 0 0 ${proj(Math.cos(gap1) * CYL_R, Math.sin(gap1) * CYL_R).join(' ')}" fill="${bad}" fill-opacity="0.18" stroke="${bad}" stroke-width="3"/>`);
 
-  // 底板（不轉）
-  d.poly([[-p.base / 2, -p.base / 2], [p.base / 2, -p.base / 2], [p.base / 2, p.base / 2], [-p.base / 2, p.base / 2]], 'fill="#c4a574" fill-opacity="0.55" stroke="#6a4b2b" stroke-width="1.5"');
+  // 底板（不轉）。外框圓角和雷切、3D 同一條折線。
+  d.poly(roundedRect(-p.base / 2, -p.base / 2, p.base / 2, p.base / 2), 'fill="#c4a574" fill-opacity="0.55" stroke="#6a4b2b" stroke-width="1.5"');
   d.poly([[-spec.OUT / 2, -spec.OUT / 2], [spec.OUT / 2, -spec.OUT / 2], [spec.OUT / 2, spec.OUT / 2], [-spec.OUT / 2, spec.OUT / 2]], 'fill="#8d6a3f" stroke="#4a3420" stroke-width="1.5"');
   // 轉盤菱形（轉 45°）
   const t = TURN.size / 2;
