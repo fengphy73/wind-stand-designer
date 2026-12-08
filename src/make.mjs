@@ -180,15 +180,8 @@ export function laserParts(spec) {
   const outer = half - 18;
   const holeSize = outer - inner;
   const engrave = [];
-  if (holeSize >= 36) {
-    const rad = Math.min(12, holeSize / 5);
-    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const x = sx > 0 ? inner : -outer, y = sy > 0 ? inner : -outer;
-      baseHoles.push(roundPoly(x, y, holeSize, holeSize, rad));
-    }
-    // 沙袋框放在四邊中間的實心帶。寬度停在角孔內側，深度停在角孔外緣與板邊之間。
-    engrave.push(...sandbagMarks(half, inner));
-  }
+  // 四個角上的方形減重孔已拿掉。沙袋框仍用原來的位置算法，不因角孔消失而改大小。
+  if (holeSize >= 36) engrave.push(...sandbagMarks(half, inner));
   engrave.push({kind: 'cross', x: 0, y: 0, s: 12});
   engrave.push({kind: 'text', text: `A1 ${spec.params.base}×${spec.params.baseT}`, x: 0, y: 28});
   push(part('base', `A1 底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, basePts, baseHoles, engrave, 'A1'));
@@ -236,21 +229,7 @@ export function laserParts(spec) {
   return parts;
 }
 
-function roundPoly(x, y, w, h, rad) {
-  const r = Math.min(rad, w / 3, h / 3);
-  const n = 6;
-  const pts = [];
-  const corners = [[x + w - r, y + r, -Math.PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, Math.PI / 2], [x + r, y + r, Math.PI]];
-  for (const [cx, cy, a0] of corners) {
-    for (let i = 0; i <= n; i++) {
-      const a = a0 + (Math.PI / 2) * (i / n);
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-    }
-  }
-  return ccw(pts);
-}
-
-/** 四邊中間各一個沙袋框。框的外緣離板邊 8 mm，內緣離角孔 8 mm，左右也不壓到角孔。 */
+/** 四邊中間各一個沙袋框。外緣離板邊 8 mm。內側與左右仍用以前角孔的內緣來定位，大小不因角孔拿掉而改。 */
 function sandbagMarks(half, inner) {
   const edge = 8;
   const depth = half - inner - 2 * edge;

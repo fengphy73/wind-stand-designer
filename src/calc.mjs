@@ -330,6 +330,7 @@ export function compute(input = {}, opt = {}) {
   const wood = {
     'B1–B3 壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
     'B4 隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
+    // 0.70 是 calcD 的整板係數，不是四個角孔的實際面積。角孔拿掉後仍用這式，才能和 calcD.json 對得上。
     'A1 底板': cm3(p.base * p.base * baseTop) * 0.70 * rho,
     'A2 補強片': 4 * cm3((GUSSET_LEG * GUSSET_H / 2) * T) * rho,
     'A3 柱腳框': cm3((COLLAR * COLLAR - (OUT + 0.4) * (OUT + 0.4)) * T) * rho,

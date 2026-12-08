@@ -68,24 +68,6 @@ ok(Math.abs(rightBottom - (spec.OUT / 2 - spec.T)) < 0.1 && Math.abs(leftBottom 
 
 const basePart = laserParts(spec).find(p => p.id === 'base');
 ok(Math.abs(basePart.w - spec.params.base) < 0.05 && Math.abs(basePart.h - spec.params.base) < 0.05, `A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)}`);
-function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-  let t = l2 < 1e-12 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-function polyGap(a, b) {
-  let d = Infinity;
-  for (const p of a) for (let i = 0; i < b.length; i++) {
-    const q = b[i], r = b[(i + 1) % b.length];
-    d = Math.min(d, segDist(p[0], p[1], q[0], q[1], r[0], r[1]));
-  }
-  for (const p of b) for (let i = 0; i < a.length; i++) {
-    const q = a[i], r = a[(i + 1) % a.length];
-    d = Math.min(d, segDist(p[0], p[1], q[0], q[1], r[0], r[1]));
-  }
-  return d;
-}
 const halfB = spec.params.base / 2;
 const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 let radiusErr = 0, arcCount = Infinity;
@@ -96,15 +78,25 @@ for (const [sx, sy] of corners) {
   for (const p of arc) radiusErr = Math.max(radiusErr, Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - BASE_CORNER_R));
 }
 ok(arcCount >= BASE_CORNER_SEGS - 1 && radiusErr < 0.03, `A1 四角圓角點數最少 ${arcCount}、半徑誤差 ${radiusErr.toFixed(3)} mm`);
-const cornerHoles = basePart.holes.filter(h => {
+const bigHoles = basePart.holes.filter(h => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of h) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return x1 - x0 > 40 && y1 - y0 > 40;
 });
-let holeGap = Infinity;
-for (const h of cornerHoles) holeGap = Math.min(holeGap, polyGap(h, basePart.outline));
-ok(cornerHoles.length === 4 && holeGap > 10, `角孔 4 個，外緣到圓角最近 ${holeGap.toFixed(2)} mm`);
-console.log(`量測 A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)} 圓角 R${BASE_CORNER_R} 每角至少 ${arcCount} 點 半徑誤差 ${radiusErr.toFixed(3)} 角孔到外框 ${holeGap.toFixed(2)} mm`);
+ok(bigHoles.length === 0 && basePart.holes.length === 8, `A1 孔數 ${basePart.holes.length}，只剩榫孔，角孔 ${bigHoles.length} 個`);
+const bags = basePart.eng.filter(e => e.label === '沙袋');
+ok(bags.length === 4 && bags.every(b => (b.w === 240 && b.h === 61) || (b.w === 61 && b.h === 240)), `沙袋框 ${bags.length} 個`);
+for (const base of [400, 500, 600]) {
+  const sized = laserParts(compute({base})).find(p => p.id === 'base');
+  const sizedBags = sized.eng.filter(e => e.label === '沙袋');
+  const sizedBig = sized.holes.filter(h => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of h) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    return x1 - x0 > 40 && y1 - y0 > 40;
+  });
+  ok(sizedBags.length === 4 && sizedBig.length === 0, `A1 邊長 ${base} 仍有沙袋框 ${sizedBags.length} 個、角孔 ${sizedBig.length} 個`);
+}
+console.log(`量測 A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)} 圓角 R${BASE_CORNER_R} 每角至少 ${arcCount} 點 半徑誤差 ${radiusErr.toFixed(3)} 孔數 ${basePart.holes.length}（原 12，少 4 個角孔）`);
 console.log(`量測 7mm ${g7.sheets.length} 張 利用率 ${(g7.sheets[0].util * 100).toFixed(1)}%　5mm ${g5.sheets.length} 張 利用率 ${(g5.sheets[0].util * 100).toFixed(1)}% 底座對角仍用直角 ${spec.env.baseR.toFixed(2)} mm`);
 
 const M = await Module();
