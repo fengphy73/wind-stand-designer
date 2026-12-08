@@ -3,6 +3,7 @@ import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
   HUB_R, OVERHANG, ROTOR_X, TURN, YAW_LIMIT,
 } from './calc.mjs';
+import {gussetPoly, wallOutline} from './make.mjs';
 
 const fmt = (v, d = 0) => Number(v).toFixed(d);
 const bad = '#b42318';
@@ -15,7 +16,7 @@ function esc(s) {
 export const STEPS = [
   '壁板對齊「上」字，出線口那片朝順風。四片指接咬合，隔板槽兩兩相對，塗木工膠後夾緊，約一天。',
   '上下隔板從端部推入槽內（中孔 Ø20 對齊），中間保持中空。穿線先從上往下穿過。',
-  '柱腳榫插入底板，套上柱腳套框，四片三角補強片榫入底板，全部塗膠。補強片底角已讓出套框，兩件不會疊在一起。出線口不要被補強片擋住。',
+  '柱腳榫插入底板，套上柱腳套框，四片三角補強片榫入底板，全部塗膠。補強片底角已讓出套框，兩件不會疊在一起。出線孔開在中線旁邊，下緣高過套框，導線從這個口拉出。',
   '塔頂下層套上柱頂榫，十字方向放入四顆 M4 螺帽，再蓋上上層板對齊膠合。',
   '3 寸轉盤相對方柱轉 45°，讓四個安裝孔落在十字方向，鎖上塔頂。',
   '方管頂端套進下木板 L2。四片壁板頂端各留一條榫，寬 20 mm、長度等於 L2 的板厚，插進 L2 中間的方孔來定位，不用另外開槽。L1 壓在榫頂上面。下框螺帽放進 L2 六角孔，平邊朝向方柱。',
@@ -326,4 +327,65 @@ export function explodeView(spec) {
   }
   d.text(0, zMax - 16, '爆炸圖（由下往上組）', 18, 'text-anchor="middle"');
   return frame(`0 0 720 ${zMax}`, '爆炸圖', `${d.body()}<g>${texts.join('')}</g>`);
+}
+
+/** 壁板底部出線孔放大圖。1 單位 = 1 mm，給人看位置，不是雷切檔。 */
+export function wireZoneSvg(spec) {
+  const w = spec.wire;
+  const T = spec.T;
+  const gus = gussetPoly(spec);
+  const clearY = Math.min(...gus.filter(p => Math.abs(p[0]) < 0.05 && p[1] > 0).map(p => p[1]));
+  const collarTop = spec.baseT + T;
+  const gussetHalf = T / 2;
+  const slotHalf = spec.params.slotFit / 2;
+  const notchX = spec.OUT / 2 - T;
+  const xLo = -6, xHi = 24, yLo = 3, yHi = 36;
+  const diaBot = spec.diaZ[0] - spec.T / 2;
+  const padL = 12, padR = 4, padT = 8, padB = 26;
+  const font = 2.15;
+  const textW = s => {
+    let w = 0;
+    for (const ch of s) w += ch.charCodeAt(0) < 128 ? font * 0.56 : font;
+    return w;
+  };
+  const X = x => padL + (x - xLo);
+  const Y = y => padT + (yHi - y);
+  const n = v => (Math.round(v * 100) / 100).toString();
+  const path = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(2)} ${Y(p[1]).toFixed(2)}`).join(' ') + 'Z';
+  const outline = wallOutline(spec);
+  const hole = [[w.x0, w.y0], [w.x1, w.y0], [w.x1, w.y1], [w.x0, w.y1]];
+  const band = (x0, y0, x1, y1) => path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  const legend = [
+    `出線孔 ${n(w.w)}×${n(w.h)} mm，中線右側 ${n(w.x0)}–${n(w.x1)} mm`,
+    `離底板頂面 ${n(w.y0 - spec.baseT)}–${n(w.y1 - spec.baseT)} mm，下緣比套框高 ${n(w.y0 - collarTop)} mm`,
+    `指接缺口在 ${n(notchX)} mm，孔緣留 ${n(notchX - w.x1)} mm 木料`,
+    `插槽邊在 ±${n(slotHalf)} mm，孔離槽邊 ${n(w.x0 - slotHalf)} mm；補強板面在 ±${n(T / 2)} mm，孔離板面 ${n(w.x0 - T / 2)} mm`,
+    `下方隔板底緣離底板頂面 ${n(spec.diaZ[0] - spec.T / 2 - spec.baseT)} mm，孔上緣離它 ${n(spec.diaZ[0] - spec.T / 2 - w.y1)} mm`,
+    `扣掉補強板和套框之後，留下 ${n(w.w)}×${n(w.h)} mm 的完整開口`,
+  ];
+  const W = Math.max(padL + (xHi - xLo) + padR, padL + Math.max(...legend.map(textW)) + 3);
+  const H = padT + (yHi - yLo) + padB;
+  const lines = legend.map((s, i) => `<text x="${padL}" y="${(padT + (yHi - yLo) + 4 + i * 3.3).toFixed(2)}" font-size="2.15" font-family="sans-serif" fill="#1d2a33">${esc(s)}</text>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">
+<title>壁板出線孔（含補強板與套框的位置）</title>
+<desc>放大來看出線孔、補強板和套框。1 單位 = 1 mm。這張是位置說明，不是雷切檔。橘色是組裝後補強板蓋住的範圍，綠色是套框蓋住的範圍，都不是這片壁板的切割線。</desc>
+<rect width="100%" height="100%" fill="#f6f3ec"/>
+<g fill="#e4cfae" stroke="#6a4b2b" stroke-width="0.35" fill-rule="evenodd">
+<path d="${path(outline)} ${path(hole)}"/>
+</g>
+<path d="${band(xLo, spec.baseT, notchX, collarTop)}" fill="#1f8a70" fill-opacity="0.28" stroke="#0f6e58" stroke-width="0.25"/>
+<path d="${band(-gussetHalf, spec.baseT + clearY, gussetHalf, yHi)}" fill="#e07a2f" fill-opacity="0.42" stroke="#a65312" stroke-width="0.25"/>
+<path d="${band(-slotHalf, yLo, slotHalf, spec.baseT)}" fill="none" stroke="#a65312" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>
+<path d="${path(hole)}" fill="none" stroke="#b42318" stroke-width="0.45"/>
+<line x1="${X(xLo).toFixed(2)}" y1="${Y(diaBot).toFixed(2)}" x2="${X(xHi).toFixed(2)}" y2="${Y(diaBot).toFixed(2)}" stroke="#3e5160" stroke-width="0.25" stroke-dasharray="1.1 0.6"/>
+<text x="${X(xHi).toFixed(2)}" y="${(Y(diaBot) - 0.7).toFixed(2)}" font-size="1.7" font-family="sans-serif" fill="#3e5160" text-anchor="end">隔板底緣</text>
+<line x1="${X(0).toFixed(2)}" y1="${Y(yHi).toFixed(2)}" x2="${X(0).toFixed(2)}" y2="${Y(yLo).toFixed(2)}" stroke="#7a1f2b" stroke-width="0.15" stroke-dasharray="0.7 0.45"/>
+<line x1="${X(notchX).toFixed(2)}" y1="${Y(spec.baseT).toFixed(2)}" x2="${X(notchX).toFixed(2)}" y2="${Y(yHi).toFixed(2)}" stroke="#3e5160" stroke-width="0.15" stroke-dasharray="0.7 0.45"/>
+<text x="${X(w.x0 + w.w / 2).toFixed(2)}" y="${Y((w.y0 + w.y1) / 2).toFixed(2)}" font-size="2.2" font-family="sans-serif" fill="#7a1f2b" text-anchor="middle">出線孔</text>
+<text x="${X(-gussetHalf - 0.4).toFixed(2)}" y="${Y(yHi - 1.2).toFixed(2)}" font-size="1.8" font-family="sans-serif" fill="#a65312" text-anchor="end">補強板</text>
+<text x="${X(xLo + 0.6).toFixed(2)}" y="${Y((spec.baseT + collarTop) / 2).toFixed(2)}" font-size="1.8" font-family="sans-serif" fill="#0f6e58">套框</text>
+<text x="${(padL + (xHi - xLo) / 2).toFixed(2)}" y="5.2" font-size="2.6" font-family="sans-serif" fill="#1d2a33" text-anchor="middle">壁板出線孔（含補強板與套框）</text>
+${lines}
+</svg>`;
 }

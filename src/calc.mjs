@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.0 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.1 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -34,7 +34,11 @@ export const COLLAR = 70;
 export const COL_TENON_W = 20;
 export const DIA_TENON_W = 10;
 export const DIA_HOLE = 20;
-export const WIRE = {w: 15, h: 20};
+export const WIRE = {h: 20};
+// 出線孔不開在正中間。內緣離插槽邊、也離補強板面至少 3 mm，外緣離指接缺口 3 mm。
+// 下緣比套框頂面再高 1 mm。上緣維持離底板頂面 22 mm：再抬到 28 mm 會進入下方隔板。
+export const WIRE_WOOD = 3;
+export const WIRE_ABOVE_COLLAR = 1;
 export const TOP_HOLE = 34;
 export const PLAT = {len: 250, wid: 110, hole: 25};
 export const BOOM = {len: 350, wid: 30, thick: 5};
@@ -47,7 +51,7 @@ export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
 export const HEX_CORNER = 7;             // 主軸六角對角
-export const NUT_AF = 7;                 // M4 螺帽對邊，待確認實測
+export const NUT_AF = 7.2;               // M4 螺帽對邊是 7.0，孔開 7.2，避免卡死
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
@@ -133,6 +137,15 @@ export const LABELS = {
 };
 
 export function round1(v) { return Math.round(v * 10) / 10; }
+
+/** 出線孔在壁板本地座標。x 向右、y 從板底（含插入底板的榫）往上，組裝後 y 就是世界 Z。 */
+export function wireHole(baseTop, T, tube, slotFit) {
+  const x0 = round1(Math.max(T / 2 + WIRE_WOOD, slotFit / 2 + WIRE_WOOD));
+  const x1 = round1(tube / 2 - T - WIRE_WOOD);
+  const y1 = round1(baseTop + 2 + WIRE.h);
+  const y0 = round1(baseTop + T + WIRE_ABOVE_COLLAR);
+  return {x0, y0, x1, y1, w: round1(x1 - x0), h: round1(y1 - y0)};
+}
 export function round2(v) { return Math.round(v * 100) / 100; }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
@@ -290,8 +303,10 @@ export function compute(input = {}, opt = {}) {
   const holeR = Math.min(DIA_HOLE / 2, INN / 2 - 3);
 
   // 隔板：上下兩端各一片為預設；多于 2 片時中間均布。下端避開出線口。
-  const wireBot = round1(baseTop + 2);
-  const wireTop = round1(wireBot + WIRE.h);
+  // 上緣沿用原本的 baseTop+2+高度，下端隔板的高度才不會因為抬孔而改掉。
+  const wire = wireHole(baseTop, T, OUT, p.slotFit);
+  const wireBot = wire.y0;
+  const wireTop = wire.y1;
   const zLo = round1(Math.max(wireTop + T / 2 + 3, baseTop + 18));
   const zHi = round1(body1 - 16);
   const diaZ = [];
@@ -423,11 +438,11 @@ export function compute(input = {}, opt = {}) {
   const tower25 = legacy ? round1(480 - SHAFT_25 - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
   const gap = nutGap(2);
   const l2wood = l2Clearance(p.tube, SOCKET_CHAMFER);
-  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。L2 六角孔平邊朝向方柱，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(1)} mm。`;
+  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。L2 六角孔平邊朝向方柱，對邊 ${NUT_AF.toFixed(1)} mm，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(2)} mm。`;
 
   return {
     params: p, warnings, T, baseT: baseTop, OUT, INN, sH, zT, colTop, Lcol, wallLen, body0, body1, bodyLen,
-    nSeg, pitch, topSize, holeR, diaZ, wireBot, wireTop, platTop, gearTop, tailTop, tailBot,
+    nSeg, pitch, topSize, holeR, diaZ, wireBot, wireTop, wire, platTop, gearTop, tailTop, tailBot,
     gussetOuter, wood, towerMass, upper, totalMass, area, thrust, sfAt, sf, I, EI, Lcant,
     deflTop, deflHub, F4, env, clearance, fit25, fit30, tower25, tower30,
     finger: {nSeg, pitch, depth: T},

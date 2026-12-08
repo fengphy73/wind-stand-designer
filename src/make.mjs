@@ -1,7 +1,7 @@
 // 雷切輪廓、依板厚分板排版、3D 列印實體。紅線切割、藍線雕刻，單位 mm，不另做縮放。
 import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
-  HUB_LEN, HUB_R, ROTOR_X, TURN, WIRE, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
+  HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, PIN_R, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
 } from './calc.mjs';
 
@@ -61,7 +61,8 @@ export function wallHoles(spec, kind) {
     for (const z of spec.diaZ) holes.push(rect(-sw / 2, z - sh / 2, sw / 2, z + sh / 2));
   }
   if (kind === 'wire') {
-    holes.push(rect(-WIRE.w / 2, spec.wireBot, WIRE.w / 2, spec.wireTop));
+    const w = spec.wire;
+    holes.push(rect(w.x0, w.y0, w.x1, w.y1));
   }
   return holes;
 }

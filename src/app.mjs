@@ -249,6 +249,7 @@ function paint2d() {
     ${ground}
     <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm。葉尖到底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（底板頂面到 L2 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
     <p class="note">底板 ${state.base}×${state.base}×${state.baseT}。壁板與三角補強片仍是 ${state.thickness} mm，插進底板的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
+    <p class="note">出線孔在標了「上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠補強板也至少留 3 mm。離底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過柱腳套框。上緣沒有再抬高，離下方隔板底緣只剩 3 mm。</p>
     <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。下板才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。尾桿厚 ${BOOM.thick} mm，底面貼在下板頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
     <p class="note">${spec.turnNote} 上木板 130×130×${state.deckT}，M4 沉頭鎖上框（十字），對角 Ø10 讓位。齒輪組用這片板上的 4 顆 M4 鎖上，可以整組拆下，孔對下板距前緣 55／135。L1 鎖下框（對角），十字 Ø12 讓套筒。L2 的方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），榫用來定位，不用另外開槽，L1 壓在榫頂上面。限位擋塊黏在 L1，擋銷距中心 58 mm。</p>
     <p class="note">${state.yawType === 'bearing' ? '目前是軸承轉軸版，只是概念：兩顆 KFL08 相距約 90，夾 Ø8 鋼軸，裝在 70×70 盒裡。孔距 37 或 36 都待確認，沒有正式雷切檔。' : '目前是 3 寸轉盤版。'} 待確認：${spec.pending.join('；')}。</p>

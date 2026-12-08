@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
 import {
   compute, BOOM, GEAR_FRONT_X, GEAR_PLATE, TURN, DIA_TENON_W, COL_TENON_W,
+  NUT_AF, GUSSET_H, l2Clearance,
 } from '../src/calc.mjs';
 import {
   laserParts, laserSvgs, layoutSheets, sheetBounds, wallHoles, buildLaserSolids,
@@ -175,10 +176,117 @@ for (const a of l1c) boltErr = Math.max(boltErr, Math.min(...l2c.map(b => Math.h
 ok(boltErr < 0.15, `L1 與 L2 要鎖在一起的孔心相差 ${boltErr.toFixed(3)} mm`);
 
 let nutWood = Infinity;
-for (const nut of byId.l2.holes.slice(1)) nutWood = Math.min(nutWood, minDist(nut, byId.l2.holes[0]));
-ok(nutWood >= 5, `L2 螺帽孔旁邊的木料最薄 ${nutWood.toFixed(2)} mm`);
+const nutAfs = [];
+for (const nut of byId.l2.holes.slice(1)) {
+  nutWood = Math.min(nutWood, minDist(nut, byId.l2.holes[0]));
+  const c = circleInfo(nut);
+  const len = Math.hypot(c.x, c.y) || 1;
+  const ux = -c.x / len, uy = -c.y / len;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of nut) {
+    const t = p[0] * ux + p[1] * uy;
+    lo = Math.min(lo, t); hi = Math.max(hi, t);
+  }
+  nutAfs.push(hi - lo);
+}
+const nutAf = Math.min(...nutAfs);
+ok(NUT_AF === 7.2 && Math.abs(nutAf - 7.2) < 0.03, `L2 六角孔對邊標稱 ${NUT_AF}、量到 ${nutAf.toFixed(3)} mm`);
+ok(nutWood >= 5 && Math.abs(nutWood - l2Clearance().gapFlat) < 0.05, `L2 螺帽孔旁邊的木料最薄 ${nutWood.toFixed(2)} mm（公式 ${l2Clearance().gapFlat.toFixed(2)}）`);
 ok(!byId.l2.holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), 'L2 不再另割 Ø20');
 ok(!byId['gear-lower'].holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), '齒輪下板不再另割 Ø20');
+
+function edgesCross(a, b) {
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
+    if (segHit(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
+  }
+  return false;
+}
+function boundaryGap(a, b) {
+  if (edgesCross(a, b)) return 0;
+  let d = Infinity;
+  for (const p of a) for (let j = 0; j < b.length; j++) {
+    const q = b[j], r = b[(j + 1) % b.length];
+    d = Math.min(d, distPointSeg(p[0], p[1], q[0], q[1], r[0], r[1]));
+  }
+  for (const p of b) for (let j = 0; j < a.length; j++) {
+    const q = a[j], r = a[(j + 1) % a.length];
+    d = Math.min(d, distPointSeg(p[0], p[1], q[0], q[1], r[0], r[1]));
+  }
+  return d;
+}
+function xAt(outline, y) {
+  const xs = [];
+  for (let i = 0; i < outline.length; i++) {
+    const a = outline[i], b = outline[(i + 1) % outline.length];
+    const dy = b[1] - a[1];
+    if (Math.abs(dy) < 1e-9) continue;
+    const t = (y - a[1]) / dy;
+    if (t >= -1e-6 && t <= 1 + 1e-6) xs.push(a[0] + t * (b[0] - a[0]));
+  }
+  xs.sort((p, q) => p - q);
+  return xs;
+}
+function subtractRects(hole, blockers) {
+  let rects = [hole];
+  for (const b of blockers) {
+    const next = [];
+    for (const r of rects) {
+      const x0 = Math.max(r.x0, b.x0), x1 = Math.min(r.x1, b.x1);
+      const y0 = Math.max(r.y0, b.y0), y1 = Math.min(r.y1, b.y1);
+      if (x1 <= x0 + 1e-9 || y1 <= y0 + 1e-9) { next.push(r); continue; }
+      if (r.y0 < y0 - 1e-9) next.push({x0: r.x0, y0: r.y0, x1: r.x1, y1: y0});
+      if (y1 < r.y1 - 1e-9) next.push({x0: r.x0, y0: y1, x1: r.x1, y1: r.y1});
+      if (r.x0 < x0 - 1e-9) next.push({x0: r.x0, y0, x1: x0, y1});
+      if (x1 < r.x1 - 1e-9) next.push({x0: x1, y0, x1: r.x1, y1});
+    }
+    rects = next;
+  }
+  return rects.filter(r => r.x1 - r.x0 > 0.01 && r.y1 - r.y0 > 0.01);
+}
+const wirePart = byId['wall-wire'];
+const wireHolePoly = wirePart.holes[0];
+const wireBox = boundsOf(wireHolePoly);
+const wirePts = [[wireBox.x0, wireBox.y0], [wireBox.x1, wireBox.y0], [wireBox.x1, wireBox.y1], [wireBox.x0, wireBox.y1]];
+const gusContact = byId['gus-0'].outline.filter(p => Math.abs(p[0]) < 0.05 && p[1] > 0).map(p => p[1]);
+const gusY0 = spec.baseT + Math.min(...gusContact);
+const gusY1 = spec.baseT + GUSSET_H;
+const collarTop = spec.baseT + spec.T;
+const gussetHalf = spec.T / 2;
+const slotHalf = spec.params.slotFit / 2;
+const shift = (spec.params.slotFit - spec.T) / 2;
+const blockers = [
+  {x0: -gussetHalf, y0: gusY0, x1: gussetHalf, y1: gusY1},
+  {x0: -1000, y0: spec.baseT, x1: 1000, y1: collarTop},
+];
+const shifted = [
+  {x0: -gussetHalf + shift, y0: gusY0, x1: gussetHalf + shift, y1: gusY1},
+  blockers[1],
+];
+const open = subtractRects(wireBox, blockers);
+const openShift = subtractRects(wireBox, shifted);
+const woodAround = boundaryGap(wirePts, wirePart.outline);
+let sideWood = Infinity;
+for (const y of [wireBox.y0 + 0.4, (wireBox.y0 + wireBox.y1) / 2, wireBox.y1 - 0.4]) {
+  const xs = xAt(wirePart.outline, y);
+  sideWood = Math.min(sideWood, wireBox.x0 - xs[0], xs[xs.length - 1] - wireBox.x1);
+}
+const diaBot = spec.diaZ[0] - spec.T / 2;
+const diaSlotBot = spec.diaZ[0] - spec.params.slotFit / 2;
+const tallTop = spec.baseT + 28;
+const toDia = diaBot - wireBox.y1;
+const toDiaSlot = diaSlotBot - wireBox.y1;
+const toGussetFace = wireBox.x0 - gussetHalf;
+const toSlotEdge = wireBox.x0 - slotHalf;
+const toCollar = wireBox.y0 - collarTop;
+ok(wirePart.holes.length === 1 && open.length === 1 && openShift.length === 1, `出線孔扣掉補強板和套框後剩 ${open.length} 個開口，槽裡偏到一邊時剩 ${openShift.length} 個`);
+ok(Math.abs((open[0].x1 - open[0].x0) - (wireBox.x1 - wireBox.x0)) < 0.02 && Math.abs((open[0].y1 - open[0].y0) - (wireBox.y1 - wireBox.y0)) < 0.02, `沒被擋住的開口 ${(open[0].x1 - open[0].x0).toFixed(2)}×${(open[0].y1 - open[0].y0).toFixed(2)} mm，和孔一樣大`);
+ok(Math.abs(wireBox.x0 - 5.6) < 0.02 && Math.abs(wireBox.x1 - 17) < 0.02 && Math.abs(wireBox.y0 - 13) < 0.02 && Math.abs(wireBox.y1 - 29) < 0.02, `出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)}、y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)}`);
+ok(Math.abs((wireBox.x1 - wireBox.x0) - 11.4) < 0.02 && Math.abs((wireBox.y1 - wireBox.y0) - 16) < 0.02, `出線孔 ${ (wireBox.x1 - wireBox.x0).toFixed(2) }×${(wireBox.y1 - wireBox.y0).toFixed(2)} mm，用 11.4×16`);
+ok(Math.abs(toSlotEdge - 3) < 0.02 && toGussetFace >= 2.99, `離插槽邊 ${toSlotEdge.toFixed(2)} mm、離補強板面 ${toGussetFace.toFixed(2)} mm`);
+ok(Math.abs(toCollar - 1) < 0.02 && wireBox.y0 > collarTop && wirePts.every(p => pointInPoly(p[0], p[1], wirePart.outline)), `下緣高過套框 ${toCollar.toFixed(2)} mm（套框頂 ${collarTop.toFixed(2)}）`);
+ok(diaBot - tallTop < 2.99 && diaSlotBot - tallTop < 2.99, `上緣若抬到 y ${tallTop.toFixed(2)}，離隔板底緣 ${(diaBot - tallTop).toFixed(2)} mm、離槽下緣 ${(diaSlotBot - tallTop).toFixed(2)} mm，不到 3 mm`);
+ok(woodAround >= 2.99 && sideWood >= 2.99 && toDia >= 2.99, `出線孔周圍木料 ${woodAround.toFixed(2)} mm，到指接 ${sideWood.toFixed(2)} mm，到隔板底緣 ${toDia.toFixed(2)} mm`);
+ok(Math.abs(spec.diaZ[0] - 34.5) < 0.05 && Math.abs(spec.diaZ[1] - 371.2) < 0.05, `隔板仍在 ${spec.diaZ.map(z => z.toFixed(1)).join('、')} mm`);
 
 function insideAny(corners, holes, maxArea) {
   return holes.some(h => {
@@ -287,6 +395,12 @@ ok(diaHit < 1, `隔板和壁板相交體積 ${diaHit.toFixed(2)} mm³`);
 let gusHit = 0;
 for (let k = 0; k < 4; k++) gusHit += hitVol(solidBy['gus-' + k], solidBy.collar);
 ok(gusHit < 1, `補強片和柱腳套框相交體積 ${gusHit.toFixed(3)} mm³`);
+const gusBox = solidBy['gus-1'].solid.boundingBox();
+const colBox = solidBy.collar.solid.boundingBox();
+const wallBox = solidBy['wall-wire-2'].solid.boundingBox();
+ok(Math.abs(gusBox.min[1] + gussetHalf) < 0.05 && Math.abs(gusBox.max[1] - gussetHalf) < 0.05 && gusBox.max[0] < -20, `順風補強板蓋住 Y ${gusBox.min[1].toFixed(2)}–${gusBox.max[1].toFixed(2)}，在出線這一面`);
+ok(Math.abs(colBox.min[2] - spec.baseT) < 0.05 && Math.abs(colBox.max[2] - collarTop) < 0.05, `套框 z ${colBox.min[2].toFixed(2)}–${colBox.max[2].toFixed(2)}`);
+ok(wallBox.max[0] < -19 && wallBox.min[0] > -26, `出線壁板在 −X，X ${wallBox.min[0].toFixed(2)}–${wallBox.max[0].toFixed(2)}`);
 for (const s of solids) s.solid.delete();
 
 for (const f of ['src/app.mjs', 'src/make.mjs', 'src/calc.mjs', 'src/draw.mjs', 'README.md', 'index.html']) {
@@ -300,7 +414,12 @@ console.log(`量測 7mm ${g7.sheets.length} 張 ${g7.w}×${g7.h} 零件 ${g7.she
 console.log(`量測 沙袋框離孔 ${bagDist.toFixed(2)} mm、離板邊 ${edgeGap.toFixed(2)} mm`);
 console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${pitches.map(v => v.toFixed(2)).join('/')} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm`);
 console.log(`量測 下板凸耳孔離邊緣 ${lugEdge.toFixed(2)} mm`);
-console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
+console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 對邊 ${nutAf.toFixed(3)} 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
+console.log(`量測 出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)} y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)} 寬 ${(wireBox.x1 - wireBox.x0).toFixed(2)} 高 ${(wireBox.y1 - wireBox.y0).toFixed(2)} 採用 11.4×16`);
+console.log(`量測 離底板頂面 ${(wireBox.y0 - spec.baseT).toFixed(2)}–${(wireBox.y1 - spec.baseT).toFixed(2)} 離插槽邊 ${toSlotEdge.toFixed(2)} 離補強板面 ${toGussetFace.toFixed(2)} 離套框 ${toCollar.toFixed(2)}`);
+console.log(`量測 到隔板底緣 ${toDia.toFixed(2)} 到隔板槽下緣 ${toDiaSlot.toFixed(2)} 到指接缺口 ${sideWood.toFixed(2)} 周圍木料 ${woodAround.toFixed(2)}`);
+console.log(`量測 若上緣抬到 y ${tallTop.toFixed(2)}，離隔板底緣 ${(diaBot - tallTop).toFixed(2)}、離槽下緣 ${(diaSlotBot - tallTop).toFixed(2)}`);
+console.log(`量測 沒被擋住的開口 ${(open[0].x1 - open[0].x0).toFixed(2)}×${(open[0].y1 - open[0].y0).toFixed(2)}`);
 console.log(`量測 最小零件間距 ${minGap.toFixed(2)} mm`);
 
 if (fail) { console.log(fail + ' 項失敗'); process.exit(1); }
