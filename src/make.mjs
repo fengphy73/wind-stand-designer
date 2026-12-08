@@ -2,7 +2,7 @@
 import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
   HUB_LEN, HUB_R, ROTOR_X, TURN, WIRE, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
-  GEAR_HOLE_XS, STUD_XS, DECK, PIN_R, HEX_CORNER, VERSION,
+  GEAR_HOLE_XS, STUD_XS, DECK, PIN_R, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
 } from './calc.mjs';
 
 const r2 = v => Math.round(v * 100) / 100;
@@ -78,7 +78,12 @@ export function gussetPoly(spec) {
   const L = GUSSET_LEG, H = GUSSET_H, tw = GUSSET_TENON;
   const tab = spec.baseT;
   const x0 = (L - tw) / 2, x1 = x0 + tw;
-  return ccw([[0, 0], [x0, 0], [x0, -tab], [x1, -tab], [x1, 0], [L, 0], [0, H]]);
+  // 套框比柱面外伸 (COLLAR-OUT)/2。補強片底角讓出這一段，避免和套框佔同一塊木料。
+  const clearX = (COLLAR - spec.OUT) / 2 + 0.3;
+  const clearY = spec.T + 0.2;
+  return ccw([
+    [clearX, 0], [x0, 0], [x0, -tab], [x1, -tab], [x1, 0], [L, 0], [0, H], [0, clearY], [clearX, clearY],
+  ]);
 }
 
 export function hex(cx, cy, af, rotDeg = 0) {
@@ -153,12 +158,8 @@ export function laserParts(spec) {
       const x = sx > 0 ? inner : -outer, y = sy > 0 ? inner : -outer;
       baseHoles.push(roundPoly(x, y, holeSize, holeSize, rad));
     }
-    // 沙袋區刻在四邊實心帶
-    const m = 8;
-    engrave.push({kind: 'rect', x: -half + m, y: -half + m, w: half - inner - 2 * m, h: 28, label: '沙袋'});
-    engrave.push({kind: 'rect', x: inner + m, y: -half + m, w: half - inner - 2 * m, h: 28});
-    engrave.push({kind: 'rect', x: -half + m, y: half - m - 28, w: half - inner - 2 * m, h: 28});
-    engrave.push({kind: 'rect', x: inner + m, y: half - m - 28, w: half - inner - 2 * m, h: 28});
+    // 沙袋框放在四邊中間的實心帶。寬度停在角孔內側，深度停在角孔外緣與板邊之間。
+    engrave.push(...sandbagMarks(half, inner));
   }
   engrave.push({kind: 'cross', x: 0, y: 0, s: 12});
   engrave.push({kind: 'text', text: `底板 ${spec.params.base}×${spec.params.baseT} mm`, x: 0, y: 28});
@@ -175,7 +176,7 @@ export function laserParts(spec) {
     push(part('dia-' + i, '內隔板', 1, dia, diaHoles, [{kind: 'text', text: '隔' + (i + 1), x: 0, y: spec.INN / 2 - 6}], '隔板'));
   }
   if (spec.params.diaphragms > 0) {
-    push(part('dia-spare', '內隔板（備品）', 1, dia, diaHoles, [{kind: 'text', text: '備品', x: 0, y: 0}], '備品'));
+    push(part('dia-spare', '內隔板（備品）', 1, dia, diaHoles, [{kind: 'text', text: '備品', x: 0, y: spec.INN / 2 - 6}], '備品'));
   }
 
   const gus = gussetPoly(spec);
@@ -196,7 +197,7 @@ export function laserParts(spec) {
 
   const gear = gearCorrection(spec);
   push(part('gear-lower', '齒輪下板加長 270×5（接尾）', 1, gear.outline, gear.holes, [
-    {kind: 'text', text: '下板·5 mm·加長接尾', x: 40, y: gear.W / 2 - 8},
+    {kind: 'text', text: '下板·5 mm·加長接尾', x: 240, y: 9},
   ], '下板'));
   gear.guides.forEach((gd, i) => {
     push(part('gear-guide-' + i, '尾桿導槽條', 1, gd, [], [
@@ -221,13 +222,43 @@ function roundPoly(x, y, w, h, rad) {
   return ccw(pts);
 }
 
+/** 四邊中間各一個沙袋框。框的外緣離板邊 8 mm，內緣離角孔 8 mm，左右也不壓到角孔。 */
+function sandbagMarks(half, inner) {
+  const edge = 8;
+  const depth = half - inner - 2 * edge;
+  if (depth < 12) return [];
+  const width = Math.min(240, 2 * (inner - edge));
+  if (width < 36) return [];
+  const x0 = -width / 2;
+  const outer = -(half - edge);
+  return [
+    {kind: 'rect', x: x0, y: outer, w: width, h: depth, label: '沙袋'},
+    {kind: 'rect', x: x0, y: inner + edge, w: width, h: depth, label: '沙袋'},
+    {kind: 'rect', x: outer, y: x0, w: depth, h: width, label: '沙袋'},
+    {kind: 'rect', x: inner + edge, y: x0, w: depth, h: width, label: '沙袋'},
+  ];
+}
+
+/** Ø20 圓孔和左側 20×8 長槽合成一個外框，中間不再留一段空切線。 */
+export function wireOpening() {
+  const r = 10, y = 4, xSlot = -28;
+  const xHit = -Math.sqrt(r * r - y * y);
+  const a0 = Math.atan2(y, xHit);
+  const a1 = Math.atan2(-y, xHit);
+  const pts = [[xSlot, -y], [xSlot, y], [xHit, y]];
+  const n = 36;
+  for (let i = 1; i <= n; i++) {
+    const a = a0 + (a1 - a0) * (i / n);
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  return ccw(pts);
+}
+
 function yawPlates(spec) {
   const S = DECK / 2;
+  const deckT = spec.params.deckT;
   const outline = rect(-S, -S, S, S);
-  const wire = [
-    circlePts(0, 0, 10, 32),
-    rect(-28, -4, -8, 4),
-  ];
+  const wire = [wireOpening()];
   const at = (deg, r, dia) => {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
@@ -238,27 +269,30 @@ function yawPlates(spec) {
   const studs = [];
   const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
   for (const from of STUD_XS) for (const s of [1, -1]) {
-    studs.push(circlePts(GEAR_FRONT_X - from, s * yRow, 4.2, 20));
+    studs.push(circlePts(GEAR_FRONT_X - from, s * yRow, 2.1, 20));
   }
   const sink = [0, 90, 180, 270].map(a => {
     const r = a * Math.PI / 180;
     return {kind: 'circle', x: Math.cos(r) * TURN.boltR, y: Math.sin(r) * TURN.boltR, r: 4};
   });
-  const upper = part('upper', '上木板 130×130×7', 1, outline, [...wire, ...cross, ...diag, ...studs], [
-    {kind: 'text', text: '上木板·7 mm', x: 0, y: S - 8},
+  const upper = part('upper', `上木板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs], [
+    {kind: 'text', text: `上木板·${deckT} mm`, x: 0, y: S - 8},
     {kind: 'text', text: '4×M4 鎖齒輪組，整組可拆', x: 0, y: -S + 8},
     ...sink,
   ], '上木板');
-  const l1 = part('l1', '下木板 L1 130×130×7', 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...clear12], [
+  const l1 = part('l1', `下木板 L1 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...clear12], [
     {kind: 'text', text: 'L1·鎖下框', x: 0, y: S - 8},
   ], 'L1');
-  const socket = tubeSocket(spec.OUT + 0.4, 2.5);
+  const socket = tubeSocket(spec.OUT + 0.4, SOCKET_CHAMFER);
   const nuts = [45, 135, 225, 315].map(a => {
     const r = a * Math.PI / 180;
-    return hex(Math.cos(r) * TURN.boltR, Math.sin(r) * TURN.boltR, 7, 45);
+    const inward = a + 180;
+    let rot = (inward - 60) % 60;
+    if (rot < 0) rot += 60;
+    return hex(Math.cos(r) * TURN.boltR, Math.sin(r) * TURN.boltR, NUT_AF, rot);
   });
-  const l2 = part('l2', '下木板 L2 130×130×7', 1, outline, [socket, ...nuts, circlePts(0, 0, 10, 24)], [
-    {kind: 'text', text: 'L2·套方管', x: 0, y: S - 8},
+  const l2 = part('l2', `下木板 L2 130×130×${deckT}`, 1, outline, [socket, ...nuts], [
+    {kind: 'text', text: 'L2·方孔接壁板榫', x: 0, y: S - 8},
     {kind: 'text', text: '六角孔平邊朝柱', x: 0, y: -S + 8},
   ], 'L2');
   const stop = part('stop', '限位擋塊（黏在 L1 頂）', 1, rect(0, 0, 22, 14), [], [
@@ -286,18 +320,20 @@ export function gearCorrection(spec) {
   const inner = rect((GEAR_PLATE.len - p.gearInnerL) / 2, -p.gearInnerW / 2, (GEAR_PLATE.len + p.gearInnerL) / 2, p.gearInnerW / 2);
   holes.push(inner);
   holes.push(circlePts(neck + 20, 0, 2.1, 16), circlePts(neck + 50, 0, 2.1, 16));
-  holes.push(circlePts(GEAR_FRONT_X, 0, 10, 32));
+  // 偏航軸的 Ø20 落在這片切穿的內框窗裡，不再另割一圈。
   const guides = [rect(0, 0, 60, 8), rect(0, 0, 60, 8)];
   return {outline, holes, guides, L, W, pending: true};
 }
 
 function boomGeom() {
   const outline = rect(0, -BOOM.wid / 2, BOOM.len, BOOM.wid / 2);
-  const holes = [
-    circlePts(18, 0, 2.1, 20), circlePts(42, 0, 2.1, 20),
-    circlePts(BOOM.len - 40, 0, 2.1, 20), circlePts(BOOM.len - 18, 0, 2.1, 20),
+  const near = [20, 50];
+  const far = [BOOM.len - 50, BOOM.len - 20];
+  const holes = [...near, ...far].map(x => circlePts(x, 0, 2.1, 20));
+  const eng = [
+    {kind: 'text', text: '接下板', x: (near[0] + near[1]) / 2, y: 8},
+    {kind: 'text', text: '接尾翼', x: (far[0] + far[1]) / 2, y: 8},
   ];
-  const eng = [{kind: 'text', text: '尾桿·此端接尾翼', x: BOOM.len / 2, y: 0}];
   return {outline, holes, eng};
 }
 
@@ -310,11 +346,41 @@ function part(id, name, count, outline, holes, eng, short) {
 export const SHEET_MARGIN = 5;
 export const SHEET_GAP = 3;
 
-/** 買得到的雷切板：7 mm 只有 450×900，5 mm 只有 600×900。 */
-export const STOCKS = [
-  {thick: 7, w: 450, h: 900},
-  {thick: 5, w: 600, h: 900},
-];
+/** 預設板材。網頁上可以改；5 mm 600×450、7 mm 900×450。 */
+export function stocksOf(params = {}) {
+  const p = {...DEFAULTS, ...params};
+  return [
+    {thick: 7, w: p.sheet7W, h: p.sheet7H},
+    {thick: 5, w: p.sheet5W, h: p.sheet5H},
+  ];
+}
+
+export const STOCKS = stocksOf(DEFAULTS);
+
+/** 底板邊長、壁板長度放不進目前板材時的提示。壁板比短邊長、但仍放得進長邊時也會提示。 */
+export function fitWarnings(spec, stocks = stocksOf(spec.params)) {
+  const warns = [];
+  const s7 = stocks.find(s => s.thick === 7);
+  const s5 = stocks.find(s => s.thick === 5);
+  if (s7) {
+    const limit = Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN;
+    if (spec.params.base > limit + 0.05) {
+      warns.push(`底板邊長 ${dimText(spec.params.base)} mm 超過 7 mm 板能放的上限 ${dimText(limit)} mm（板材 ${dimText(s7.w)}×${dimText(s7.h)}，四邊各留 ${SHEET_MARGIN} mm）。這片底板排不進板子。`);
+    }
+  }
+  if (s5 && Number.isFinite(spec.wallLen)) {
+    const longSide = Math.max(s5.w, s5.h) - 2 * SHEET_MARGIN;
+    const shortSide = Math.min(s5.w, s5.h) - 2 * SHEET_MARGIN;
+    const above = spec.params.shaftAbove;
+    const len = spec.wallLen;
+    if (len > longSide + 0.05) {
+      warns.push(`主軸離底板頂面 ${dimText(above)} mm，壁板長到 ${dimText(len)} mm，超過 5 mm 板最長可用的 ${dimText(longSide)} mm（板材 ${dimText(s5.w)}×${dimText(s5.h)}，四邊各留 ${SHEET_MARGIN} mm）。壁板排不進板子。`);
+    } else if (len > shortSide + 0.05) {
+      warns.push(`主軸離底板頂面 ${dimText(above)} mm，壁板長到 ${dimText(len)} mm，超過 5 mm 板短邊可用的 ${dimText(shortSide)} mm。長邊還有 ${dimText(longSide)} mm，壁板要沿著長邊排。`);
+    }
+  }
+  return warns;
+}
 
 /** 7 mm：底板、上木板、下木板 L1、L2。其餘雷切件走 5 mm。對不上就回 0，交給頁面提示。 */
 export function stockOf(id) {
@@ -343,85 +409,134 @@ export function groupNotice({thick, w, h, count, overflow}) {
   return bits.join('');
 }
 
-/** 同一種板厚的層架排版。放不下就加一張；單件比可用範圍大就列入 overflow，不排到板外。 */
+function packChoices(part, usableW, usableH, gap) {
+  const list = [];
+  const fit = (w, h) => w <= usableW + 0.05 && h <= usableH + 0.05;
+  if (fit(part.w, part.h)) list.push({rot: 0, w: part.w + gap, h: part.h + gap});
+  if (Math.abs(part.w - part.h) > 0.05 && fit(part.h, part.w)) list.push({rot: 90, w: part.h + gap, h: part.w + gap});
+  return list;
+}
+
+function freeContains(b, a) {
+  return a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01;
+}
+
+function splitFree(free, used) {
+  const next = [];
+  for (const f of free) {
+    if (used.x >= f.x + f.w - 0.01 || used.x + used.w <= f.x + 0.01 || used.y >= f.y + f.h - 0.01 || used.y + used.h <= f.y + 0.01) {
+      next.push(f);
+      continue;
+    }
+    if (used.x > f.x + 0.01) next.push({x: f.x, y: f.y, w: used.x - f.x, h: f.h});
+    if (used.x + used.w < f.x + f.w - 0.01) next.push({x: used.x + used.w, y: f.y, w: f.x + f.w - (used.x + used.w), h: f.h});
+    if (used.y > f.y + 0.01) next.push({x: f.x, y: f.y, w: f.w, h: used.y - f.y});
+    if (used.y + used.h < f.y + f.h - 0.01) next.push({x: f.x, y: used.y + used.h, w: f.w, h: f.y + f.h - (used.y + used.h)});
+  }
+  const kept = [];
+  for (let i = 0; i < next.length; i++) {
+    const a = next[i];
+    if (a.w < 0.5 || a.h < 0.5) continue;
+    let drop = false;
+    for (let j = 0; j < next.length; j++) {
+      if (i === j) continue;
+      if (!freeContains(next[j], a)) continue;
+      const same = Math.abs(a.x - next[j].x) < 0.02 && Math.abs(a.y - next[j].y) < 0.02 && Math.abs(a.w - next[j].w) < 0.02 && Math.abs(a.h - next[j].h) < 0.02;
+      if (!same || i > j) { drop = true; break; }
+    }
+    if (!drop) kept.push(a);
+  }
+  return kept;
+}
+
+function placeScore(mode, rect, choice) {
+  const dw = rect.w - choice.w, dh = rect.h - choice.h;
+  if (mode === 'bssf') return Math.min(dw, dh) * 1e6 + Math.max(dw, dh);
+  if (mode === 'baf') return rect.w * rect.h * 1e3 + Math.min(dw, dh);
+  return rect.y * 1e6 + rect.x * 1e3 + choice.h;
+}
+
+function packHeuristic(items, binW, binH, mode) {
+  const sheets = [];
+  const overflow = [];
+  for (const item of items) {
+    if (!item.choices.length) { overflow.push(item.part); continue; }
+    let placed = false;
+    const trySheet = (sheet) => {
+      let best = null;
+      for (const rect of sheet.free) {
+        for (const choice of item.choices) {
+          if (choice.w > rect.w + 0.05 || choice.h > rect.h + 0.05) continue;
+          const score = placeScore(mode, rect, choice);
+          if (!best || score < best.score) best = {score, rect, choice};
+        }
+      }
+      if (!best) return false;
+      sheet.items.push({part: item.part, rot: best.choice.rot, packX: best.rect.x, packY: best.rect.y});
+      sheet.free = splitFree(sheet.free, {x: best.rect.x, y: best.rect.y, w: best.choice.w, h: best.choice.h});
+      return true;
+    };
+    for (const sheet of sheets) {
+      if (trySheet(sheet)) { placed = true; break; }
+    }
+    if (!placed) {
+      const sheet = {free: [{x: 0, y: 0, w: binW, h: binH}], items: []};
+      if (trySheet(sheet)) { sheets.push(sheet); placed = true; }
+      else overflow.push(item.part);
+    }
+  }
+  return {sheets, overflow};
+}
+
+/** 同一種板厚的排版。空位會再填；放不下就加一張。單件比可用範圍大就列入 overflow，不排到板外。 */
 export function packParts(parts, stock, margin = SHEET_MARGIN, gap = SHEET_GAP) {
   const usableW = stock.w - 2 * margin;
   const usableH = stock.h - 2 * margin;
-  const limitX = stock.w - margin;
-  const limitY = stock.h - margin;
-  const sheets = [];
-  const overflow = [];
-
-  function orientations(part) {
-    const list = [];
-    const fit = (w, h) => w <= usableW + 0.05 && h <= usableH + 0.05;
-    if (fit(part.w, part.h)) list.push({rot: 0, w: part.w, h: part.h});
-    if (Math.abs(part.w - part.h) > 0.05 && fit(part.h, part.w)) list.push({rot: 90, w: part.h, h: part.w});
-    list.sort((a, b) => a.h - b.h || a.w - b.w);
-    return list;
-  }
-
-  function tryPlace(sheet, part, orient) {
-    const pw = orient.w, ph = orient.h;
-    for (const row of sheet.rows) {
-      if (row.x + pw <= limitX + 0.05 && ph <= row.h + 0.05) {
-        sheet.items.push({part, rot: orient.rot, placeX: row.x, placeY: row.y});
-        row.x += pw + gap;
-        return true;
-      }
-    }
-    const y = sheet.rows.length ? sheet.rows[sheet.rows.length - 1].y + sheet.rows[sheet.rows.length - 1].h + gap : margin;
-    if (y + ph <= limitY + 0.05 && margin + pw <= limitX + 0.05) {
-      sheet.rows.push({y, h: ph, x: margin + pw + gap});
-      sheet.items.push({part, rot: orient.rot, placeX: margin, placeY: y});
-      return true;
-    }
-    return false;
-  }
-
-  const ordered = [...parts].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.h - a.h);
-  for (const part of ordered) {
-    const orients = orientations(part);
-    if (!orients.length) {
-      overflow.push(`${part.name}（${dimText(part.w)}×${dimText(part.h)} mm，大於 ${stock.thick} mm 板材 ${stock.w}×${stock.h}，扣掉板邊 ${margin} mm 後可用 ${usableW}×${usableH} mm）`);
-      continue;
-    }
-    let placed = false;
-    for (const sheet of sheets) {
-      for (const orient of orients) {
-        if (tryPlace(sheet, part, orient)) { placed = true; break; }
-      }
-      if (placed) break;
-    }
-    if (!placed) {
-      const sheet = {items: [], rows: []};
-      sheets.push(sheet);
-      for (const orient of orients) {
-        if (tryPlace(sheet, part, orient)) { placed = true; break; }
-      }
-      if (!placed) {
-        sheets.pop();
-        overflow.push(`${part.name}（${dimText(part.w)}×${dimText(part.h)} mm，${stock.thick} mm 的 ${stock.w}×${stock.h} 排不下）`);
-      }
+  const binW = usableW + gap;
+  const binH = usableH + gap;
+  const items = parts.map(part => ({part, choices: packChoices(part, usableW, usableH, gap)}));
+  const sorters = [
+    (a, b) => Math.max(b.part.w, b.part.h) - Math.max(a.part.w, a.part.h) || b.part.w * b.part.h - a.part.w * a.part.h,
+    (a, b) => b.part.w * b.part.h - a.part.w * a.part.h,
+    (a, b) => Math.max(b.part.h, b.part.w) - Math.max(a.part.h, a.part.w) || b.part.h - a.part.h,
+    (a, b) => b.part.w - a.part.w || b.part.h - a.part.h,
+  ];
+  let best = null;
+  for (const mode of ['bl', 'bssf', 'baf']) {
+    for (const sort of sorters) {
+      const run = packHeuristic([...items].sort(sort), binW, binH, mode);
+      const used = run.sheets.reduce((s, sh) => s + sh.items.reduce((a, it) => a + it.part.w * it.part.h, 0), 0);
+      const score = run.overflow.length * 1e9 + run.sheets.length * 1e6 - used;
+      if (!best || score < best.score) best = {score, ...run};
     }
   }
-
+  const overflow = best.overflow.map(part => {
+    const fits = packChoices(part, usableW, usableH, gap).length > 0;
+    return fits
+      ? `${part.name}（${dimText(part.w)}×${dimText(part.h)} mm，${stock.thick} mm 的 ${stock.w}×${stock.h} 排不下）`
+      : `${part.name}（${dimText(part.w)}×${dimText(part.h)} mm，大於 ${stock.thick} mm 板材 ${stock.w}×${stock.h}，扣掉板邊 ${margin} mm 後可用 ${dimText(usableW)}×${dimText(usableH)} mm）`;
+  });
   const area = stock.w * stock.h;
-  sheets.forEach((sheet, i) => {
-    const used = sheet.items.reduce((s, it) => s + it.part.w * it.part.h, 0);
-    sheet.id = `${stock.thick}-${i + 1}`;
-    sheet.util = used / area;
-    sheet.partNames = sheet.items.map(it => it.part.name);
-    sheet.w = stock.w;
-    sheet.h = stock.h;
-    sheet.thick = stock.thick;
+  const sheets = best.sheets.map((sheet, i) => {
+    const itemsOut = sheet.items.map(it => ({
+      part: it.part, rot: it.rot, placeX: margin + it.packX, placeY: margin + it.packY,
+    }));
+    const used = itemsOut.reduce((s, it) => s + it.part.w * it.part.h, 0);
+    return {
+      items: itemsOut,
+      id: `${stock.thick}-${i + 1}`,
+      util: used / area,
+      partNames: itemsOut.map(it => it.part.name),
+      w: stock.w, h: stock.h, thick: stock.thick,
+    };
   });
   return {sheets, overflow};
 }
 
 export function layoutSheets(spec) {
   const parts = laserParts(spec);
-  const groups = STOCKS.map(stock => {
+  const stocks = stocksOf(spec.params);
+  const groups = stocks.map(stock => {
     const mine = parts.filter(p => stockOf(p.id) === stock.thick);
     const packed = packParts(mine, stock);
     const group = {thick: stock.thick, w: stock.w, h: stock.h, ...packed, count: packed.sheets.length};
@@ -431,10 +546,12 @@ export function layoutSheets(spec) {
   const unassigned = parts
     .filter(p => stockOf(p.id) === 0)
     .map(p => `${p.name}（沒有對應的 7 mm 或 5 mm 板）`);
+  const warnings = fitWarnings(spec, stocks);
   return {
     parts,
     groups,
     unassigned,
+    fitWarnings: warnings,
     overflow: [...groups.flatMap(g => g.overflow), ...unassigned],
   };
 }
@@ -514,6 +631,7 @@ export function laserSvgs(spec) {
     groups,
     unassigned: lay.unassigned,
     overflow: lay.overflow,
+    fitWarnings: lay.fitWarnings,
     count: groups.reduce((s, g) => s + g.count, 0),
   };
 }
@@ -677,11 +795,11 @@ export function buildLaserSolids(M, spec) {
     solids.push({id: id + '-' + i, name: src.name, solid});
   });
 
-  // 隔板：水平，中心在 diaZ
+  // 隔板水平放在 diaZ。榫在外形的 ±X，開槽的壁板在 ±Y，所以先繞 Z 轉 90° 再放。
   byId && spec.diaZ.forEach((z, i) => {
     const src = byId['dia-' + i];
     if (!src) return;
-    const solid = extrude(M, [src.outline, ...src.holes], T).translate([0, 0, z - T / 2]);
+    const solid = extrude(M, [src.outline, ...src.holes], T).rotate(0, 0, 90).translate([0, 0, z - T / 2]);
     solids.push({id: 'dia-' + i, name: '內隔板', solid});
   });
 
@@ -787,10 +905,10 @@ export function gearCorrectionSvg(spec) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
 <title>齒輪組下板加長尾桿（教具老師修正）</title>
-<desc>教具老師修正，另存新檔。原齒輪組設計不改。這是下板：厚 5 mm（兩片各 5 mm，總厚 10 mm，上板不加長）。偏航軸（距前緣 102.5 mm）開 Ø20 穿線孔。另含往後加長 80 mm 的尾桿段。孔距、孔徑、內框、寬度除板長 190 外都待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
+<desc>教具老師修正，另存新檔。原齒輪組設計不改。這是下板：厚 5 mm（兩片各 5 mm，總厚 10 mm，上板不加長）。內框窗是切穿的，中間不再另割 Ø20。另含往後加長 80 mm 的尾桿段。孔距、孔徑、內框、寬度除板長 190 外都待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
 <g fill="none" stroke="#ff0000" stroke-width="0.15">${cut}</g>
 <g fill="#0000ff" font-size="3.5" font-family="sans-serif">
-<text x="20" y="12">教具老師修正·另存新檔·原齒輪組不改·偏航軸 Ø20 穿線</text>
+<text x="20" y="12">教具老師修正·另存新檔·原齒輪組不改·內框窗切穿，不再另割 Ø20</text>
 <text x="${map([g.L / 2, 0])[0]}" y="${map([0, -g.W / 2 - 6])[1]}">前緣在左。孔距 15/55/95/135/175、距邊 ${spec.params.gearEdge}、孔徑 ${spec.params.gearHoleD} 皆待確認</text>
 </g>
 </svg>`;

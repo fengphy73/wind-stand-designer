@@ -31,7 +31,11 @@ try {
   const sf4 = await page.$eval('[data-k="sf4"]', el => el.textContent);
   ok(Number(sf4) > 1.5, `預設 4 m/s 係數 ${sf4} 大於 1.5`);
   const laserTitle = await page.$eval('#laser-title', el => el.textContent);
-  ok(laserTitle.includes('7 mm 450×900 mm 共 1 張') && laserTitle.includes('5 mm 600×900 mm 共 1 張'), '排版標題 ' + laserTitle);
+  const heading = await page.$eval('header h1', el => el.textContent);
+  ok(heading.includes('v1.2.0'), '頁首版本 ' + heading);
+  ok(!text.includes('執行長') && !laserTitle.includes('執行長'), '頁面沒有不該出現的稱呼');
+  ok(laserTitle.includes('7 mm 900×450 mm 共 1 張') && laserTitle.includes('5 mm 600×450 mm 共 1 張'), '排版標題 ' + laserTitle);
+  ok(!text.includes('壁板長到'), '預設主軸高度沒有超出提示');
   ok(text.includes('440×440×7'), '摘要寫出底板 440×440×7');
   const total = await page.$eval('[data-k="total"]', el => el.textContent.trim());
   ok(total === '1769', '畫面上的整機重量 ' + total);
@@ -55,6 +59,18 @@ try {
     await el.screenshot({path: `${outDir}/sheet-${id}.png`});
     ok(true, '截圖 板材 ' + id);
   }
+  const previews = await page.evaluate(() => window.__wsd.sheets.groups.flatMap(g => g.sheets.map(s => ({id: s.id, svg: s.svg, w: s.w, h: s.h}))));
+  for (const sh of previews) {
+    const view = await browser.newPage();
+    const pxW = Math.round(sh.w * 1.4);
+    const pxH = Math.round(sh.h * 1.4);
+    await view.setViewport({width: pxW + 24, height: pxH + 24, deviceScaleFactor: 1});
+    const body = sh.svg.replace(/^<\?xml[^>]*>\s*/, '');
+    await view.setContent(`<!doctype html><style>body{margin:12px;background:#fff} svg{width:${pxW}px;height:${pxH}px;display:block}</style>${body}`, {waitUntil: 'load'});
+    await view.screenshot({path: `${outDir}/preview-${sh.id}.png`});
+    await view.close();
+    ok(true, '預覽 ' + sh.id);
+  }
   await page.evaluate(() => window.__wsd.pose(60));
   await new Promise(r => setTimeout(r, 200));
   await (await page.$('#fig-top')).screenshot({path: `${outDir}/07-yaw.png`});
@@ -66,8 +82,13 @@ try {
   await page.evaluate(() => window.__wsd.set({base: 500, blade: 415}));
   await page.waitForFunction(() => document.querySelector('#laser')?.innerText.includes('超出'), {timeout: 20000});
   const laserWarn = await page.$eval('#laser', el => el.innerText);
-  ok(laserWarn.includes('超出') && laserWarn.includes('底板') && laserWarn.includes('450×900'), '底板 500 會寫出超出 7 mm 板');
+  ok(laserWarn.includes('超出') && laserWarn.includes('底板') && laserWarn.includes('900×450'), '底板 500 會寫出超出 7 mm 板');
   await (await page.$('#view-laser')).screenshot({path: `${outDir}/09-base-over.png`});
+  await page.evaluate(() => window.__wsd.set({base: 440, blade: 415, shaftAbove: 600}));
+  await page.waitForFunction(() => document.querySelector('#summary')?.innerText.includes('主軸離底板頂面'), {timeout: 20000});
+  const shaftWarn = await page.$eval('#summary', el => el.innerText);
+  ok(shaftWarn.includes('主軸離底板頂面') && shaftWarn.includes('壁板長到'), '主軸過高會提示壁板長度');
+  await (await page.$('#summary')).screenshot({path: `${outDir}/10-shaft-over.png`});
   const canvas = await page.$('#canvas canvas');
   const blank = await canvas.evaluate(c => {
     const ctx = c.getContext('webgl2') || c.getContext('webgl');

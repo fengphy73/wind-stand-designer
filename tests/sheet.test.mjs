@@ -59,7 +59,7 @@ ok(names5.length === 17 && expect5.every(k => names5.some(n => n.includes(k))), 
 
 const big = laserSvgs(compute({base: 500}));
 const big7 = big.groups.find(g => g.thick === 7);
-ok(big7.overflow.length === 1 && big7.overflow[0].includes('底板') && big7.overflow[0].includes('500') && big7.overflow[0].includes('450×900'), big7.overflow[0]);
+ok(big7.overflow.length === 1 && big7.overflow[0].includes('底板') && big7.overflow[0].includes('500') && big7.overflow[0].includes('900×450'), big7.overflow[0]);
 ok(big7.notice.includes('超出') && big7.notice.includes('底板') && !big7.sheets.some(sh => sh.partNames.some(n => n.startsWith('底板'))), big7.notice);
 ok(big7.sheets.length === 1 && big7.sheets[0].partNames.length === 3, `500 底板拿掉後 7 mm 仍 ${big7.sheets.length} 張、${big7.sheets[0].partNames.length} 件`);
 const big5 = big.groups.find(g => g.thick === 5);
@@ -68,12 +68,12 @@ ok(big5.sheets.length === 1 && big5.overflow.length === 0, `底板改 500 時 5 
 const fake = Array.from({length: 10}, (_, i) => ({id: 'fake-' + i, name: '試排' + (i + 1), w: 200, h: 200}));
 const many = packParts(fake, STOCKS[0]);
 ok(many.sheets.length === 2 && many.overflow.length === 0, `200×200 十件在 7 mm 板上需要 ${many.sheets.length} 張`);
-const manyNote = groupNotice({thick: 7, w: 450, h: 900, count: many.sheets.length, overflow: many.overflow});
-ok(manyNote.includes('需要 2 張') && manyNote.includes('450×900'), manyNote);
+const manyNote = groupNotice({thick: 7, w: STOCKS[0].w, h: STOCKS[0].h, count: many.sheets.length, overflow: many.overflow});
+ok(manyNote.includes('需要 2 張') && manyNote.includes('900×450'), manyNote);
 
 const huge = packParts([{id: 'huge', name: '太大的板', w: 500, h: 500}], STOCKS[0]);
-ok(huge.sheets.length === 0 && huge.overflow.length === 1 && huge.overflow[0].includes('太大的板') && huge.overflow[0].includes('可用 440×890'), huge.overflow[0] || '沒有提示');
-const hugeNote = groupNotice({thick: 7, w: 450, h: 900, count: huge.sheets.length, overflow: huge.overflow});
+ok(huge.sheets.length === 0 && huge.overflow.length === 1 && huge.overflow[0].includes('太大的板') && huge.overflow[0].includes('可用 890×440'), huge.overflow[0] || '沒有提示');
+const hugeNote = groupNotice({thick: 7, w: 900, h: 450, count: huge.sheets.length, overflow: huge.overflow});
 ok(hugeNote.includes('超出') && hugeNote.includes('太大的板'), hugeNote);
 
 if (fail) { console.log(fail + ' 項失敗'); process.exit(1); }
