@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.1.2 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.0 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.1.2';
+export const VERSION = '1.2.0';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -48,6 +48,7 @@ export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
 export const HEX_CORNER = 7;             // 主軸六角對角
 export const NUT_AF = 7;                 // M4 螺帽對邊，待確認實測
+export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
 export const TE_AT_380 = 48.2;           // 葉長 380 時後緣最大後伸
@@ -87,6 +88,10 @@ export const DEFAULTS = {
   gearHoleD: 5,
   gearInnerL: 180,
   gearInnerW: 60,
+  sheet7W: 900,
+  sheet7H: 450,
+  sheet5W: 600,
+  sheet5H: 450,
 };
 
 export const LIMITS = {
@@ -111,6 +116,10 @@ export const LIMITS = {
   gearHoleD: [3, 8],
   gearInnerL: [100, 190],
   gearInnerW: [30, 80],
+  sheet7W: [200, 2000],
+  sheet7H: [200, 2000],
+  sheet5W: [200, 2000],
+  sheet5H: [200, 2000],
 };
 
 export const LABELS = {
@@ -120,6 +129,7 @@ export const LABELS = {
   deckT: '轉盤木板厚', shaftAbove: '主軸離底板頂面', gearWid: '齒輪底板寬',
   gearPlateT: '齒輪底板單層厚', gearEdge: '齒輪孔距長邊', gearHoleD: '齒輪孔徑',
   gearInnerL: '下板內框長', gearInnerW: '下板內框寬',
+  sheet7W: '7 mm 板寬', sheet7H: '7 mm 板高', sheet5W: '5 mm 板寬', sheet5H: '5 mm 板高',
 };
 
 export function round1(v) { return Math.round(v * 10) / 10; }
@@ -171,6 +181,16 @@ export function autoFit(input = {}) {
   return {blade, hubZ: st.zShaft, tipMin, low: st.zShaft - Rb, high: st.zShaft + Rb, marginR: CYL_R - tipR(blade), notes, why, zShaft: st.zShaft};
 }
 
+/** L2 六角孔到方孔倒角的木料。六角孔平邊朝向方孔時，厚度是 gapFlat。 */
+export function l2Clearance(tube = 50, chamfer = SOCKET_CHAMFER) {
+  const side = tube + 0.4;
+  const nut = TURN.boltR / Math.SQRT2;
+  const dist = (nut * 2 - (side - chamfer)) / Math.SQRT2;
+  const flat = NUT_AF / 2;
+  const point = NUT_AF / Math.sqrt(3);
+  return {dist, gapFlat: dist - flat, gapPoint: dist - point, side, chamfer};
+}
+
 /** 六角螺帽到方管的木料。平邊朝向方柱，管頂四角倒角後比較厚。 */
 export function nutGap(chamfer = 2) {
   const hole = TURN.boltR / Math.SQRT2;
@@ -214,6 +234,10 @@ export function sanitize(input = {}) {
   p.tailLen = round1(p.tailLen);
   p.tailH = round1(p.tailH);
   p.tailArm = round1(p.tailArm);
+  p.sheet7W = round1(p.sheet7W);
+  p.sheet7H = round1(p.sheet7H);
+  p.sheet5W = round1(p.sheet5W);
+  p.sheet5H = round1(p.sheet5H);
   if (p.slotFit < p.thickness + 0.15) {
     p.slotFit = round1(p.thickness + 0.2);
     warnings.push(`榫孔寬比板厚還小，已改為 ${p.slotFit} mm`);
@@ -398,7 +422,8 @@ export function compute(input = {}, opt = {}) {
   const tower30 = legacy ? round1(480 - SHAFT_30 - 5 - TURN.thick) : stackOf({...p, gear: '30'}).zL1Top;
   const tower25 = legacy ? round1(480 - SHAFT_25 - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
   const gap = nutGap(2);
-  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。六角孔若尖角朝方柱，木料只剩約 ${gap.rawGapPoint.toFixed(1)} mm。已把方管頂四角倒 2 mm，六角孔平邊朝向方柱，木料約 ${gap.gapFlat.toFixed(1)} mm。`;
+  const l2wood = l2Clearance(p.tube, SOCKET_CHAMFER);
+  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。L2 六角孔平邊朝向方柱，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(1)} mm。`;
 
   return {
     params: p, warnings, T, baseT: baseTop, OUT, INN, sH, zT, colTop, Lcol, wallLen, body0, body1, bodyLen,
@@ -407,7 +432,7 @@ export function compute(input = {}, opt = {}) {
     deflTop, deflHub, F4, env, clearance, fit25, fit30, tower25, tower30,
     finger: {nSeg, pitch, depth: T},
     legacy, zGearTop, zUpperTop, zUpperBot, zLowerTop: zT, zLowerBot: legacy ? colTop : st.zL2Bot,
-    topTenon, stack: st, nutGap: gap,
+    topTenon, stack: st, nutGap: gap, l2Clearance: l2wood,
     deck: {len: DECK, wid: DECK, thick: legacy ? T : p.deckT, yawFromFront: GEAR_FRONT_X, holes: 4, opening: {w: 8, h: 20}, turnDeg: TURN_DEG},
     turnNote, overhang: OVERHANG, pending: [
       '齒輪底板寬 100、孔距前緣 15/55/95/135/175、距長邊 10、孔徑 5、下板內框 180×60（長 190 是側視量到的）',

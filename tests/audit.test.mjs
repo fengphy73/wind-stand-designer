@@ -1,0 +1,307 @@
+// 刻線不落在孔上、要鎖在一起的孔距一致、每個榫都有槽或孔、零件不重疊也不超出板材。
+import {readFileSync} from 'node:fs';
+import Module from 'manifold-3d';
+import {
+  compute, BOOM, GEAR_FRONT_X, GEAR_PLATE, TURN, DIA_TENON_W, COL_TENON_W,
+} from '../src/calc.mjs';
+import {
+  laserParts, laserSvgs, layoutSheets, sheetBounds, wallHoles, buildLaserSolids,
+  SHEET_MARGIN, SHEET_GAP, fitWarnings,
+} from '../src/make.mjs';
+
+let fail = 0;
+const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fail++; };
+const spec = compute({});
+const parts = laserParts(spec);
+const byId = Object.fromEntries(parts.map(p => [p.id, p]));
+const FONT = 3.2;
+
+function textWidth(s) {
+  let w = 0;
+  for (const ch of s) w += ch.charCodeAt(0) < 128 ? FONT * 0.55 : FONT;
+  return w;
+}
+function textBox(e) {
+  const w = textWidth(e.text);
+  return [e.x - w / 2, e.y - FONT * 0.25, e.x + w / 2, e.y + FONT];
+}
+function rectPoly(x, y, w, h) {
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+}
+function pointInPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function segHit(a, b, c, d) {
+  const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+}
+function polyHit(a, b) {
+  if (a.some(p => pointInPoly(p[0], p[1], b)) || b.some(p => pointInPoly(p[0], p[1], a))) return true;
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
+    if (segHit(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
+  }
+  return false;
+}
+function distPointSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 < 1e-12 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function minDist(a, b) {
+  if (polyHit(a, b)) return 0;
+  let d = Infinity;
+  for (const p of a) for (let j = 0; j < b.length; j++) {
+    const q = b[j], r = b[(j + 1) % b.length];
+    d = Math.min(d, distPointSeg(p[0], p[1], q[0], q[1], r[0], r[1]));
+  }
+  for (const p of b) for (let j = 0; j < a.length; j++) {
+    const q = a[j], r = a[(j + 1) % a.length];
+    d = Math.min(d, distPointSeg(p[0], p[1], q[0], q[1], r[0], r[1]));
+  }
+  return d;
+}
+function boundsOf(poly) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of poly) {
+    x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]);
+  }
+  return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0};
+}
+function circleInfo(poly) {
+  const b = boundsOf(poly);
+  return {x: b.cx, y: b.cy, r: Math.hypot(poly[0][0] - b.cx, poly[0][1] - b.cy)};
+}
+function edgeClear(pt, r, poly) {
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    d = Math.min(d, distPointSeg(pt[0], pt[1], a[0], a[1], b[0], b[1]));
+  }
+  return d - r;
+}
+
+let engraveHits = 0;
+let outside = 0;
+let holeOverlap = 0;
+for (const part of parts) {
+  for (let i = 0; i < part.holes.length; i++) for (let j = i + 1; j < part.holes.length; j++) {
+    if (polyHit(part.holes[i], part.holes[j])) holeOverlap++;
+  }
+  const shapes = [];
+  for (const e of part.eng || []) {
+    if (e.kind === 'text') {
+      const [x0, y0, x1, y1] = textBox(e);
+      shapes.push(rectPoly(x0, y0, x1 - x0, y1 - y0));
+    } else if (e.kind === 'rect') {
+      shapes.push(rectPoly(e.x, e.y, e.w, e.h));
+      if (e.label) {
+        const [x0, y0, x1, y1] = textBox({text: e.label, x: e.x + e.w / 2, y: e.y + e.h / 2});
+        shapes.push(rectPoly(x0, y0, x1 - x0, y1 - y0));
+      }
+    } else if (e.kind === 'cross') {
+      shapes.push(rectPoly(e.x - e.s, e.y - 0.15, e.s * 2, 0.3), rectPoly(e.x - 0.15, e.y - e.s, 0.3, e.s * 2));
+    } else if (e.kind === 'circle') {
+      const pts = [];
+      for (let i = 0; i < 32; i++) {
+        const a = 2 * Math.PI * i / 32;
+        pts.push([e.x + e.r * Math.cos(a), e.y + e.r * Math.sin(a)]);
+      }
+      if (pts.some(p => !pointInPoly(p[0], p[1], part.outline))) outside++;
+      if (part.holes.some(h => pts.some(p => pointInPoly(p[0], p[1], h)))) engraveHits++;
+    }
+  }
+  for (const sh of shapes) {
+    if (sh.some(p => !pointInPoly(p[0], p[1], part.outline))) outside++;
+    if (part.holes.some(h => polyHit(sh, h))) engraveHits++;
+  }
+}
+ok(engraveHits === 0, `刻字或刻線落在孔裡 ${engraveHits} 處`);
+ok(outside === 0, `刻字或刻線跑出零件 ${outside} 處`);
+ok(holeOverlap === 0, `同一零件的孔互相重疊 ${holeOverlap} 處`);
+
+const base = byId.base;
+const bags = base.eng.filter(e => e.label === '沙袋');
+let bagDist = Infinity;
+for (const b of bags) {
+  const poly = rectPoly(b.x, b.y, b.w, b.h);
+  for (const h of base.holes) bagDist = Math.min(bagDist, minDist(poly, h));
+}
+const edgeGap = spec.params.base / 2 - Math.max(...bags.flatMap(b => [Math.abs(b.x), Math.abs(b.y), Math.abs(b.x + b.w), Math.abs(b.y + b.h)]));
+ok(bags.length === 4 && bags.every(b => (b.w === 240 && b.h === 61) || (b.w === 61 && b.h === 240)), `沙袋框 ${bags.length} 個`);
+ok(bagDist >= 8, `沙袋框離孔最近 ${bagDist.toFixed(2)} mm`);
+ok(edgeGap >= 7.5 && edgeGap <= 8.5, `沙袋框離板邊 ${edgeGap.toFixed(2)} mm`);
+
+const studs = byId.upper.holes.map(circleInfo).filter(c => Math.hypot(c.x - 47.5, c.y - 40) < 1 || Math.hypot(c.x - 47.5, c.y + 40) < 1 || Math.hypot(c.x + 32.5, c.y - 40) < 1 || Math.hypot(c.x + 32.5, c.y + 40) < 1);
+ok(studs.length === 4 && studs.every(c => Math.abs(c.r - 2.1) < 0.05), `上木板 4 個螺柱孔半徑 ${studs.map(c => c.r.toFixed(2)).join('、')}`);
+
+const boomH = byId.boom.holes.map(circleInfo).sort((a, b) => a.x - b.x);
+const pitches = [boomH[1].x - boomH[0].x, boomH[3].x - boomH[2].x];
+ok(Math.abs(pitches[0] - 30) < 0.05 && Math.abs(pitches[1] - 30) < 0.05, `尾桿兩端孔距 ${pitches.map(v => v.toFixed(2)).join('、')} mm`);
+ok(Math.abs(boomH[0].x - 20) < 0.05 && Math.abs(boomH[1].x - 50) < 0.05 && Math.abs(boomH[2].x - (BOOM.len - 50)) < 0.05 && Math.abs(boomH[3].x - (BOOM.len - 20)) < 0.05, `尾桿孔心 ${boomH.map(c => c.x.toFixed(1)).join('、')}`);
+const boomEdge = Math.min(...boomH.map(c => edgeClear([c.x, c.y], c.r, byId.boom.outline)));
+ok(boomEdge > 3, `尾桿孔離邊緣最近 ${boomEdge.toFixed(2)} mm`);
+const boomLabels = byId.boom.eng.map(e => e.text);
+ok(boomLabels.includes('接下板') && boomLabels.includes('接尾翼'), `尾桿刻字 ${boomLabels.join('、')}`);
+
+const neck = GEAR_PLATE.len + 20;
+const neckX = GEAR_FRONT_X - neck;
+const gearSmall = byId['gear-lower'].holes.map(circleInfo).filter(c => c.r < 3);
+const lugs = gearSmall.filter(c => Math.abs(c.y) < 1).sort((a, b) => a.x - b.x);
+ok(lugs.length === 2 && Math.abs((lugs[1].x - lugs[0].x) - 30) < 0.05, `下板凸耳孔距 ${(lugs[1].x - lugs[0].x).toFixed(2)} mm`);
+const lugEdge = Math.min(...lugs.map(c => edgeClear([c.x, c.y], c.r, byId['gear-lower'].outline)));
+ok(lugEdge > 3, `下板凸耳孔離邊緣最近 ${lugEdge.toFixed(2)} mm`);
+let mateErr = 0;
+for (const b of boomH.slice(0, 2)) {
+  const wx = neckX - b.x, wy = b.y;
+  const best = Math.min(...lugs.map(g => Math.hypot(wx - (GEAR_FRONT_X - g.x), wy - g.y)));
+  mateErr = Math.max(mateErr, best);
+}
+ok(mateErr < 0.15, `尾桿接下板端與下板孔心相差 ${mateErr.toFixed(3)} mm`);
+
+const gearAt = (x, y) => gearSmall.some(g => Math.hypot((GEAR_FRONT_X - g.x) - x, g.y - y) < 0.15);
+ok(studs.every(c => gearAt(c.x, c.y)), '上木板螺柱與下板 55、135 兩站對得上');
+
+const l1c = byId.l1.holes.map(circleInfo).filter(c => Math.abs(c.r - 2.1) < 0.08 && Math.hypot(c.x, c.y) > 30);
+const l2c = byId.l2.holes.slice(1).map(circleInfo);
+ok(l1c.length === 4 && l2c.length === 4, `L1 對角孔 ${l1c.length}、L2 六角孔 ${l2c.length}`);
+let boltErr = 0;
+for (const a of l1c) boltErr = Math.max(boltErr, Math.min(...l2c.map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+ok(boltErr < 0.15, `L1 與 L2 要鎖在一起的孔心相差 ${boltErr.toFixed(3)} mm`);
+
+let nutWood = Infinity;
+for (const nut of byId.l2.holes.slice(1)) nutWood = Math.min(nutWood, minDist(nut, byId.l2.holes[0]));
+ok(nutWood >= 5, `L2 螺帽孔旁邊的木料最薄 ${nutWood.toFixed(2)} mm`);
+ok(!byId.l2.holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), 'L2 不再另割 Ø20');
+ok(!byId['gear-lower'].holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), '齒輪下板不再另割 Ø20');
+
+function insideAny(corners, holes, maxArea) {
+  return holes.some(h => {
+    const b = boundsOf(h);
+    if (b.w * b.h > maxArea) return false;
+    return corners.every(p => pointInPoly(p[0], p[1], h));
+  });
+}
+function wallFoot(rot, halfW) {
+  const ty = spec.OUT / 2 - spec.T;
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const pts = [];
+  for (const x of [-halfW, halfW]) for (const z of [0, spec.T]) {
+    pts.push([-s * ty + c * x - s * z, c * ty + s * x + c * z]);
+  }
+  return pts;
+}
+const wall = byId['wall-slot-0'].outline;
+const bottomHalf = Math.max(...wall.filter(p => p[1] < spec.body0 - 0.5).map(p => Math.abs(p[0])));
+const topHalf = Math.max(...wall.filter(p => p[1] > spec.body1 + 0.5).map(p => Math.abs(p[0])));
+ok(Math.abs(bottomHalf - COL_TENON_W / 2) < 0.05 && Math.abs(topHalf - COL_TENON_W / 2) < 0.05, `壁板上下榫半寬 ${bottomHalf.toFixed(2)}、${topHalf.toFixed(2)}`);
+const rots = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+const bottomOk = rots.every(rot => insideAny(wallFoot(rot, bottomHalf), base.holes, 800));
+ok(bottomOk, '四片壁板底端榫都落在底板榫槽裡');
+const socket = byId.l2.holes[0];
+const topOk = rots.every(rot => wallFoot(rot, topHalf).every(p => pointInPoly(p[0], p[1], socket)));
+ok(topOk && Math.abs(spec.topTenon - spec.params.deckT) < 0.05 && Math.abs(spec.wallLen - spec.stack.zL2Top) < 0.05, `四片壁板頂端榫落在 L2 方孔內，榫長 ${spec.topTenon} mm，榫頂與 L2 頂面齊平`);
+
+const gus = byId['gus-0'];
+const tab = gus.outline.filter(p => p[1] < -0.5);
+const gx0 = Math.min(...tab.map(p => p[0])), gx1 = Math.max(...tab.map(p => p[0]));
+function gusFoot(k) {
+  const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2);
+  const raw = [];
+  for (const x of [gx0, gx1]) for (const z of [0, spec.T]) raw.push([-spec.T / 2 + z, spec.OUT / 2 + x]);
+  return raw.map(([x, y]) => [c * x - s * y, s * x + c * y]);
+}
+ok([0, 1, 2, 3].every(k => insideAny(gusFoot(k), base.holes, 800)), '四片補強片的榫都落在底板榫槽裡');
+
+const dia = byId['dia-0'];
+const inn = spec.INN / 2;
+const tips = dia.outline.filter(p => Math.abs(p[0]) > inn + 0.5).map(([x, y]) => [-y, x]);
+const slotW = (DIA_TENON_W + 0.2) / 2;
+const tipOk = tips.length >= 4 && tips.every(p => Math.abs(p[0]) <= slotW + 0.02 && Math.abs(Math.abs(p[1]) - spec.OUT / 2) < 0.05);
+const slots = wallHoles(spec, 'slot').map(boundsOf);
+const slotZ = slots.map(b => b.cy).sort((a, b) => a - b);
+const diaZ = [...spec.diaZ].sort((a, b) => a - b);
+ok(tipOk && slots.length === diaZ.length && slotZ.every((z, i) => Math.abs(z - diaZ[i]) < 0.05) && slots.every(b => Math.abs(b.w - (DIA_TENON_W + 0.2)) < 0.05 && Math.abs(b.h - spec.params.slotFit) < 0.05), `隔板榫對得上壁板槽，槽寬 ${slots[0].w.toFixed(2)}、槽高 ${slots[0].h.toFixed(2)}`);
+ok(byId['dia-spare'].outline.length === dia.outline.length, '備品隔板和正式隔板同一種外形，榫同樣對得上槽');
+
+const lay = layoutSheets(spec);
+let overlap = 0, offSheet = 0, tight = 0, minGap = Infinity;
+function pairGap(a, b) {
+  const xGap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
+  const yGap = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1);
+  if (xGap > 0 && yGap > 0) return Math.hypot(xGap, yGap);
+  if (xGap > 0) return xGap;
+  if (yGap > 0) return yGap;
+  return Math.min(xGap, yGap);
+}
+for (const g of lay.groups) {
+  ok(g.sheets.length === 1 && g.overflow.length === 0, `${g.thick} mm ${g.w}×${g.h} 共 ${g.sheets.length} 張`);
+  for (const sh of g.sheets) {
+    const bs = sh.items.map(it => sheetBounds(it));
+    for (const b of bs) {
+      if (b.x0 < SHEET_MARGIN - 0.05 || b.y0 < SHEET_MARGIN - 0.05 || b.x1 > g.w - SHEET_MARGIN + 0.05 || b.y1 > g.h - SHEET_MARGIN + 0.05) offSheet++;
+    }
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const gap = pairGap(bs[i], bs[j]);
+      minGap = Math.min(minGap, gap);
+      if (gap < SHEET_GAP - 0.05) { tight++; if (gap <= 0) overlap++; }
+    }
+  }
+}
+ok(overlap === 0 && offSheet === 0 && tight === 0, `零件重疊 ${overlap}、超出板邊 ${offSheet}、間距不足 ${tight}，最小間距 ${minGap.toFixed(2)} mm`);
+ok(fitWarnings(spec).length === 0, '預設值沒有板材超出提示');
+const tooBig = compute({base: 500});
+ok(fitWarnings(tooBig).some(w => w.includes('底板邊長') && w.includes('440')), fitWarnings(tooBig)[0]);
+const tooHigh = compute({shaftAbove: 600});
+ok(fitWarnings(tooHigh).some(w => w.includes('主軸') && w.includes('壁板')), fitWarnings(tooHigh)[0]);
+const custom = laserSvgs(compute({sheet5W: 700, sheet5H: 500, sheet7W: 800, sheet7H: 500}));
+ok(custom.groups.find(g => g.thick === 5).w === 700 && custom.groups.find(g => g.thick === 7).w === 800, '板材尺寸跟網頁參數走');
+for (const sh of custom.groups.flatMap(g => g.sheets)) {
+  ok(!/scale\s*\(/i.test(sh.svg) && !sh.svg.includes('transform="matrix'), `${sh.id} 的 SVG 沒有另做縮放`);
+}
+
+const M = await Module();
+M.setup();
+const solids = buildLaserSolids(M, spec);
+const solidBy = Object.fromEntries(solids.map(s => [s.id, s]));
+function hitVol(a, b) {
+  const hit = a.solid.intersect(b.solid);
+  const v = hit.volume();
+  hit.delete();
+  return v;
+}
+let diaHit = 0;
+for (const id of ['dia-0', 'dia-1']) {
+  const box = solidBy[id].solid.boundingBox();
+  const reachY = Math.max(Math.abs(box.min[1]), Math.abs(box.max[1]));
+  const reachX = Math.max(Math.abs(box.min[0]), Math.abs(box.max[0]));
+  ok(reachY > 24 && reachX < 21, `${id} 榫朝向開槽的兩面，Y 伸到 ${reachY.toFixed(1)}、X 只到 ${reachX.toFixed(1)}`);
+  for (const w of ['wall-slot-0-0', 'wall-slot-1-1', 'wall-wire-2', 'wall-plain-3']) diaHit += hitVol(solidBy[id], solidBy[w]);
+}
+ok(diaHit < 1, `隔板和壁板相交體積 ${diaHit.toFixed(2)} mm³`);
+let gusHit = 0;
+for (let k = 0; k < 4; k++) gusHit += hitVol(solidBy['gus-' + k], solidBy.collar);
+ok(gusHit < 1, `補強片和柱腳套框相交體積 ${gusHit.toFixed(3)} mm³`);
+for (const s of solids) s.solid.delete();
+
+for (const f of ['src/app.mjs', 'src/make.mjs', 'src/calc.mjs', 'src/draw.mjs', 'README.md', 'index.html']) {
+  ok(!readFileSync(new URL('../' + f, import.meta.url), 'utf8').includes('執行長'), `${f} 沒有不該出現的稱呼`);
+}
+
+const g5 = lay.groups.find(g => g.thick === 5);
+const g7 = lay.groups.find(g => g.thick === 7);
+console.log(`量測 5mm ${g5.sheets.length} 張 ${g5.w}×${g5.h} 零件 ${g5.sheets[0].items.length} 利用率 ${(g5.sheets[0].util * 100).toFixed(1)}%`);
+console.log(`量測 7mm ${g7.sheets.length} 張 ${g7.w}×${g7.h} 零件 ${g7.sheets[0].items.length} 利用率 ${(g7.sheets[0].util * 100).toFixed(1)}%`);
+console.log(`量測 沙袋框離孔 ${bagDist.toFixed(2)} mm、離板邊 ${edgeGap.toFixed(2)} mm`);
+console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${pitches.map(v => v.toFixed(2)).join('/')} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm`);
+console.log(`量測 下板凸耳孔離邊緣 ${lugEdge.toFixed(2)} mm`);
+console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
+console.log(`量測 最小零件間距 ${minGap.toFixed(2)} mm`);
+
+if (fail) { console.log(fail + ' 項失敗'); process.exit(1); }
+console.log('自動檢查通過');
