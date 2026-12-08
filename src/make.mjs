@@ -151,10 +151,6 @@ function mapPath(pts, map) {
   return `<path d="${s}Z"/>`;
 }
 
-function svgCircle(cx, cy, r) {
-  return `M${(cx - r).toFixed(3)} ${cy.toFixed(3)} A${r.toFixed(3)} ${r.toFixed(3)} 0 1 0 ${(cx + r).toFixed(3)} ${cy.toFixed(3)} A${r.toFixed(3)} ${r.toFixed(3)} 0 1 0 ${(cx - r).toFixed(3)} ${cy.toFixed(3)} Z`;
-}
-
 /** 每個零件：local polys、holes、engrave、bbox、放到圖紙的 draw。 */
 export function laserParts(spec) {
   const parts = [];
@@ -749,17 +745,6 @@ export function buildPrinted(M, spec) {
     }
   }
   out.hub = finishPrint(M, hub, '加長輪轂');
-
-  // 尾桿座：兩頰夾住平放的尾桿，一端留橋連接。開口朝上列印，裝到平台上時尾桿貼著平台。
-  const mountH = spec.T + 8;
-  let mount = Manifold.cube([56, 42, mountH], false).translate([-28, -21, 0]);
-  const slot = Manifold.cube([40, BOOM.wid + 0.6, spec.T + 2], false).translate([-28, -(BOOM.wid + 0.6) / 2, 0]);
-  const mount2 = mount.subtract(slot); mount.delete(); slot.delete(); mount = mount2;
-  for (const x of [-12, 12]) {
-    const h = Manifold.cylinder(14, 2.1, 2.1, 18, false).translate([x, 0, -2]);
-    const n = mount.subtract(h); mount.delete(); h.delete(); mount = n;
-  }
-  out.mount = finishPrint(M, mount, '尾桿座');
   return out;
 }
 
@@ -931,4 +916,3 @@ export function gearCorrectionSvg(spec) {
 </g>
 </svg>`;
 }
-function Tsafe(spec) { return spec.T; }

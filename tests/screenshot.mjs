@@ -42,7 +42,7 @@ try {
   ok(!text.includes('壁板長到'), '預設主軸高度沒有超出提示');
   ok(text.includes('440×440×7'), '摘要寫出底板 440×440×7');
   const total = await page.$eval('[data-k="total"]', el => el.textContent.trim());
-  ok(total === '1627', '畫面上的整機重量 ' + total);
+  ok(total === '1633', '畫面上的整機重量 ' + total);
   ok(text.includes('2 片') && text.includes('總厚 10'), '摘要寫出兩片各 5 mm');
   const shots = [
     ['01-summary', '#summary'],

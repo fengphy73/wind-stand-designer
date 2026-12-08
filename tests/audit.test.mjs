@@ -290,7 +290,7 @@ ok(Math.abs(toSlotEdge - 3) < 0.02 && toGussetFace >= 2.99, `離插槽邊 ${toSl
 ok(Math.abs(toCollar - 1) < 0.02 && wireBox.y0 > collarTop && wirePts.every(p => pointInPoly(p[0], p[1], wirePart.outline)), `下緣高過套框 ${toCollar.toFixed(2)} mm（套框頂 ${collarTop.toFixed(2)}）`);
 ok(diaBot - tallTop < 2.99 && diaSlotBot - tallTop < 2.99, `上緣若抬到 y ${tallTop.toFixed(2)}，離隔板底緣 ${(diaBot - tallTop).toFixed(2)} mm、離槽下緣 ${(diaSlotBot - tallTop).toFixed(2)} mm，不到 3 mm`);
 ok(woodAround >= 2.99 && sideWood >= 2.99 && toDia >= 2.99, `出線孔周圍木料 ${woodAround.toFixed(2)} mm，到指接 ${sideWood.toFixed(2)} mm，到隔板底緣 ${toDia.toFixed(2)} mm`);
-ok(Math.abs(spec.diaZ[0] - 34.5) < 0.05 && Math.abs(spec.diaZ[1] - 371.2) < 0.05, `隔板仍在 ${spec.diaZ.map(z => z.toFixed(1)).join('、')} mm`);
+ok(Math.abs(spec.diaZ[0] - 34.5) < 0.05 && Math.abs(spec.diaZ[1] - 381.2) < 0.05, `隔板仍在 ${spec.diaZ.map(z => z.toFixed(1)).join('、')} mm`);
 
 function insideAny(corners, holes, maxArea) {
   return holes.some(h => {

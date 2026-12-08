@@ -10,9 +10,8 @@ export const ROTOR_X = OVERHANG;         // 轉動面 x
 export const GEAR_FRONT_X = 102.5;       // 齒輪底板前緣（迎風）
 export const ROTOR_AHEAD = 75;           // 轉動面在底板前緣前方
 export const HUB_LEN = 75;               // 加長輪轂（前緣到後端面）
-export const SHAFT_STICKOUT = 37.5;
-export const SHAFT_25 = 80;
-export const SHAFT_30 = 85;
+export const SHAFT_25 = 70;             // 主軸中心在齒輪上板頂面往上
+export const SHAFT_30 = 75;
 export const TURN = {size: 71, thick: 8.8, bore: 35.5, holeD: 4.1, boltR: 41};
 // 齒輪底板：PDF 側視以 50 mm 框當比例尺，板長 189.4 mm，取 190。
 // 厚度已實測：兩片各 5 mm，總厚 10 mm。下板才往尾端加長，上板不加長。
@@ -20,10 +19,6 @@ export const TURN = {size: 71, thick: 8.8, bore: 35.5, holeD: 4.1, boltR: 41};
 export const GEAR_LAYERS = 2;
 export const GEAR_PLATE = {len: 190, wid: 100, thick: 5};
 // 兩排各 6 孔，對準 PDF 上框 1（兩處）、框 2、框 3、發電機兩處。y=±38 離板邊 12 mm。
-export const GEAR_HOLE_X = [14, 44, 82, 122, 158, 178];
-export const GEAR_HOLE_Y = 38;
-// 中間大開口，中心在偏航軸。24×32 避開左右孔與方柱榫。
-export const GEAR_OPENING = {w: 24, h: 32};
 // 轉盤維持 45°：全長板不會破邊，但 0° 的對角螺帽會貼到方柱角。
 export const TURN_DEG = 45;
 export const GEAR_OD_80 = 82;            // 80 齒外徑，半徑 41，齒頂 = 輪轂高 + 41
@@ -45,11 +40,8 @@ export const WIRE = {h: 20};
 export const WIRE_WOOD = 3;
 export const WIRE_ABOVE_COLLAR = 1;
 export const TOP_HOLE = 34;
-export const PLAT = {len: 250, wid: 110, hole: 25};
 export const BOOM = {len: 350, wid: 30, thick: 5};
 export const DECK = 130;                 // 轉盤上下木板邊長
-export const DECK_T = 7;
-export const SHAFT_ABOVE_BASE = 500;     // 25 倍：主軸離底板頂面
 export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
@@ -67,7 +59,6 @@ export const UPPER_25 = 661;             // 上半部＋轉盤下板（calcD：6
 export const UPPER_30 = 666;             // 30 倍齒輪組重 5 g
 export const CYL_R = 500;
 export const CYL_H = 1000;
-export const REF_HUB = 480;
 export const REF_BLADE = 380;
 
 export const DEFAULTS = {
@@ -179,9 +170,13 @@ export function baseNetAreaMm2(base, slotFit) {
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
-export function shaftH(gear) { return gear === '30' ? SHAFT_30 : SHAFT_25; }
+/** 目前設計：主軸中心在齒輪上板頂面往上 70 mm，30 倍再加 5 mm。calcD 對照仍用 80／85，才能對上 json。 */
+export function shaftH(gear, legacy = false) {
+  if (legacy) return gear === '30' ? 85 : 80;
+  return gear === '30' ? SHAFT_30 : SHAFT_25;
+}
 
-/** 轉盤版疊層。主軸離底板頂面 shaftAbove（30 倍再加 5）。往下扣齒輪板、上木板、轉盤、L1、L2。 */
+/** 轉盤版疊層。主軸離地高度用 shaftAbove，不因 70 mm 這段而改。平台和下面的柱由齒輪上板頂面往下排。 */
 export function stackOf(p) {
   const deckT = p.deckT;
   const gearT = p.gearPlateT * GEAR_LAYERS;
@@ -309,8 +304,8 @@ export function compute(input = {}, opt = {}) {
   const T = p.thickness;
   const OUT = p.tube;
   const INN = OUT - 2 * T;
-  const sH = shaftH(p.gear);
   const legacy = !!opt.legacy;
+  const sH = shaftH(p.gear, legacy);
   const baseTop = legacy ? T : p.baseT;
   // legacy 維持 calcD 的塔頂，用來對照 json。v1.1 轉盤版由主軸離底板頂面往下扣。
   const st = legacy ? null : stackOf(p);
@@ -468,8 +463,8 @@ export function compute(input = {}, opt = {}) {
 
   const fit25 = autoFit(T);
   const fit30 = autoFit(T); // 葉長與輪轂高不隨倍率變；塔頂高會變
-  const tower30 = legacy ? round1(480 - SHAFT_30 - 5 - TURN.thick) : stackOf({...p, gear: '30'}).zL1Top;
-  const tower25 = legacy ? round1(480 - SHAFT_25 - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
+  const tower30 = legacy ? round1(480 - shaftH('30', true) - 5 - TURN.thick) : stackOf({...p, gear: '30'}).zL1Top;
+  const tower25 = legacy ? round1(480 - shaftH('25', true) - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
   const gap = nutGap(2);
   const l2wood = l2Clearance(p.tube, SOCKET_CHAMFER);
   const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。C3 六角孔平邊朝向方柱，對邊 ${NUT_AF.toFixed(1)} mm，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(2)} mm。`;
