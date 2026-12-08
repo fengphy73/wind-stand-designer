@@ -339,7 +339,8 @@ export function wireZoneSvg(spec) {
   const gussetHalf = T / 2;
   const slotHalf = spec.params.slotFit / 2;
   const notchX = spec.OUT / 2 - T;
-  const xLo = -6, xHi = 24, yLo = 3, yHi = 34;
+  const xLo = -6, xHi = 24, yLo = 3, yHi = 36;
+  const diaBot = spec.diaZ[0] - spec.T / 2;
   const padL = 12, padR = 4, padT = 8, padB = 26;
   const font = 2.15;
   const textW = s => {
@@ -357,9 +358,9 @@ export function wireZoneSvg(spec) {
   const legend = [
     `出線孔 ${n(w.w)}×${n(w.h)} mm，中線右側 ${n(w.x0)}–${n(w.x1)} mm`,
     `離底板頂面 ${n(w.y0 - spec.baseT)}–${n(w.y1 - spec.baseT)} mm，下緣比套框高 ${n(w.y0 - collarTop)} mm`,
-    `補強板厚 ${n(T)} mm，蓋住 ±${n(gussetHalf)} mm，孔離它 ${n(w.x0 - gussetHalf)} mm`,
-    `槽寬 ${n(spec.params.slotFit)} mm，槽邊在 ±${n(slotHalf)} mm，孔離槽邊 ${n(w.x0 - slotHalf)} mm`,
     `指接缺口在 ${n(notchX)} mm，孔緣留 ${n(notchX - w.x1)} mm 木料`,
+    `插槽邊在 ±${n(slotHalf)} mm，孔離槽邊 ${n(w.x0 - slotHalf)} mm；補強板面在 ±${n(T / 2)} mm，孔離板面 ${n(w.x0 - T / 2)} mm`,
+    `下方隔板底緣離底板頂面 ${n(spec.diaZ[0] - spec.T / 2 - spec.baseT)} mm，孔上緣離它 ${n(spec.diaZ[0] - spec.T / 2 - w.y1)} mm`,
     `扣掉補強板和套框之後，留下 ${n(w.w)}×${n(w.h)} mm 的完整開口`,
   ];
   const W = Math.max(padL + (xHi - xLo) + padR, padL + Math.max(...legend.map(textW)) + 3);
@@ -377,6 +378,8 @@ export function wireZoneSvg(spec) {
 <path d="${band(-gussetHalf, spec.baseT + clearY, gussetHalf, yHi)}" fill="#e07a2f" fill-opacity="0.42" stroke="#a65312" stroke-width="0.25"/>
 <path d="${band(-slotHalf, yLo, slotHalf, spec.baseT)}" fill="none" stroke="#a65312" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>
 <path d="${path(hole)}" fill="none" stroke="#b42318" stroke-width="0.45"/>
+<line x1="${X(xLo).toFixed(2)}" y1="${Y(diaBot).toFixed(2)}" x2="${X(xHi).toFixed(2)}" y2="${Y(diaBot).toFixed(2)}" stroke="#3e5160" stroke-width="0.25" stroke-dasharray="1.1 0.6"/>
+<text x="${X(xHi).toFixed(2)}" y="${(Y(diaBot) - 0.7).toFixed(2)}" font-size="1.7" font-family="sans-serif" fill="#3e5160" text-anchor="end">隔板底緣</text>
 <line x1="${X(0).toFixed(2)}" y1="${Y(yHi).toFixed(2)}" x2="${X(0).toFixed(2)}" y2="${Y(yLo).toFixed(2)}" stroke="#7a1f2b" stroke-width="0.15" stroke-dasharray="0.7 0.45"/>
 <line x1="${X(notchX).toFixed(2)}" y1="${Y(spec.baseT).toFixed(2)}" x2="${X(notchX).toFixed(2)}" y2="${Y(yHi).toFixed(2)}" stroke="#3e5160" stroke-width="0.15" stroke-dasharray="0.7 0.45"/>
 <text x="${X(w.x0 + w.w / 2).toFixed(2)}" y="${Y((w.y0 + w.y1) / 2).toFixed(2)}" font-size="2.2" font-family="sans-serif" fill="#7a1f2b" text-anchor="middle">出線孔</text>

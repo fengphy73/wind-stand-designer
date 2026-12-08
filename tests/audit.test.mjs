@@ -270,10 +270,22 @@ for (const y of [wireBox.y0 + 0.4, (wireBox.y0 + wireBox.y1) / 2, wireBox.y1 - 0
   const xs = xAt(wirePart.outline, y);
   sideWood = Math.min(sideWood, wireBox.x0 - xs[0], xs[xs.length - 1] - wireBox.x1);
 }
+const diaBot = spec.diaZ[0] - spec.T / 2;
+const diaSlotBot = spec.diaZ[0] - spec.params.slotFit / 2;
+const tallTop = spec.baseT + 28;
+const toDia = diaBot - wireBox.y1;
+const toDiaSlot = diaSlotBot - wireBox.y1;
+const toGussetFace = wireBox.x0 - gussetHalf;
+const toSlotEdge = wireBox.x0 - slotHalf;
+const toCollar = wireBox.y0 - collarTop;
 ok(wirePart.holes.length === 1 && open.length === 1 && openShift.length === 1, `出線孔扣掉補強板和套框後剩 ${open.length} 個開口，槽裡偏到一邊時剩 ${openShift.length} 個`);
 ok(Math.abs((open[0].x1 - open[0].x0) - (wireBox.x1 - wireBox.x0)) < 0.02 && Math.abs((open[0].y1 - open[0].y0) - (wireBox.y1 - wireBox.y0)) < 0.02, `沒被擋住的開口 ${(open[0].x1 - open[0].x0).toFixed(2)}×${(open[0].y1 - open[0].y0).toFixed(2)} mm，和孔一樣大`);
-ok(wireBox.y0 > collarTop && wireBox.x0 > slotHalf && wirePts.every(p => pointInPoly(p[0], p[1], wirePart.outline)), `孔在 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)}、y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)}，下緣高過套框 ${collarTop.toFixed(2)}`);
-ok(woodAround >= 2.99 && sideWood >= 2.99, `出線孔周圍木料 ${woodAround.toFixed(2)} mm，左右到板邊或指接 ${sideWood.toFixed(2)} mm`);
+ok(Math.abs(wireBox.x0 - 5.6) < 0.02 && Math.abs(wireBox.x1 - 17) < 0.02 && Math.abs(wireBox.y0 - 13) < 0.02 && Math.abs(wireBox.y1 - 29) < 0.02, `出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)}、y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)}`);
+ok(Math.abs((wireBox.x1 - wireBox.x0) - 11.4) < 0.02 && Math.abs((wireBox.y1 - wireBox.y0) - 16) < 0.02, `出線孔 ${ (wireBox.x1 - wireBox.x0).toFixed(2) }×${(wireBox.y1 - wireBox.y0).toFixed(2)} mm，用 11.4×16`);
+ok(Math.abs(toSlotEdge - 3) < 0.02 && toGussetFace >= 2.99, `離插槽邊 ${toSlotEdge.toFixed(2)} mm、離補強板面 ${toGussetFace.toFixed(2)} mm`);
+ok(Math.abs(toCollar - 1) < 0.02 && wireBox.y0 > collarTop && wirePts.every(p => pointInPoly(p[0], p[1], wirePart.outline)), `下緣高過套框 ${toCollar.toFixed(2)} mm（套框頂 ${collarTop.toFixed(2)}）`);
+ok(diaBot - tallTop < 2.99 && diaSlotBot - tallTop < 2.99, `上緣若抬到 y ${tallTop.toFixed(2)}，離隔板底緣 ${(diaBot - tallTop).toFixed(2)} mm、離槽下緣 ${(diaSlotBot - tallTop).toFixed(2)} mm，不到 3 mm`);
+ok(woodAround >= 2.99 && sideWood >= 2.99 && toDia >= 2.99, `出線孔周圍木料 ${woodAround.toFixed(2)} mm，到指接 ${sideWood.toFixed(2)} mm，到隔板底緣 ${toDia.toFixed(2)} mm`);
 ok(Math.abs(spec.diaZ[0] - 34.5) < 0.05 && Math.abs(spec.diaZ[1] - 371.2) < 0.05, `隔板仍在 ${spec.diaZ.map(z => z.toFixed(1)).join('、')} mm`);
 
 function insideAny(corners, holes, maxArea) {
@@ -403,8 +415,10 @@ console.log(`量測 沙袋框離孔 ${bagDist.toFixed(2)} mm、離板邊 ${edgeG
 console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${pitches.map(v => v.toFixed(2)).join('/')} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm`);
 console.log(`量測 下板凸耳孔離邊緣 ${lugEdge.toFixed(2)} mm`);
 console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 對邊 ${nutAf.toFixed(3)} 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
-console.log(`量測 出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)} y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)} 寬 ${(wireBox.x1 - wireBox.x0).toFixed(2)} 高 ${(wireBox.y1 - wireBox.y0).toFixed(2)}`);
-console.log(`量測 離底板頂面 ${(wireBox.y0 - spec.baseT).toFixed(2)}–${(wireBox.y1 - spec.baseT).toFixed(2)} 離補強板 ${(wireBox.x0 - gussetHalf).toFixed(2)} 離槽邊 ${(wireBox.x0 - slotHalf).toFixed(2)} 離套框 ${(wireBox.y0 - collarTop).toFixed(2)} 周圍木料 ${woodAround.toFixed(2)}`);
+console.log(`量測 出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)} y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)} 寬 ${(wireBox.x1 - wireBox.x0).toFixed(2)} 高 ${(wireBox.y1 - wireBox.y0).toFixed(2)} 採用 11.4×16`);
+console.log(`量測 離底板頂面 ${(wireBox.y0 - spec.baseT).toFixed(2)}–${(wireBox.y1 - spec.baseT).toFixed(2)} 離插槽邊 ${toSlotEdge.toFixed(2)} 離補強板面 ${toGussetFace.toFixed(2)} 離套框 ${toCollar.toFixed(2)}`);
+console.log(`量測 到隔板底緣 ${toDia.toFixed(2)} 到隔板槽下緣 ${toDiaSlot.toFixed(2)} 到指接缺口 ${sideWood.toFixed(2)} 周圍木料 ${woodAround.toFixed(2)}`);
+console.log(`量測 若上緣抬到 y ${tallTop.toFixed(2)}，離隔板底緣 ${(diaBot - tallTop).toFixed(2)}、離槽下緣 ${(diaSlotBot - tallTop).toFixed(2)}`);
 console.log(`量測 沒被擋住的開口 ${(open[0].x1 - open[0].x0).toFixed(2)}×${(open[0].y1 - open[0].y0).toFixed(2)}`);
 console.log(`量測 最小零件間距 ${minGap.toFixed(2)} mm`);
 

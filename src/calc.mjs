@@ -35,10 +35,9 @@ export const COL_TENON_W = 20;
 export const DIA_TENON_W = 10;
 export const DIA_HOLE = 20;
 export const WIRE = {h: 20};
-// 出線孔不開在正中間。內緣離補強板平邊 1.5 mm（同時要在槽外面），
-// 外緣離最下面一段指接缺口 3 mm，下緣比套框頂面再高 1 mm。上緣維持原高度，隔板才不用改位置。
+// 出線孔不開在正中間。內緣離插槽邊、也離補強板面至少 3 mm，外緣離指接缺口 3 mm。
+// 下緣比套框頂面再高 1 mm。上緣維持離底板頂面 22 mm：再抬到 28 mm 會進入下方隔板。
 export const WIRE_WOOD = 3;
-export const WIRE_GUSSET_GAP = 1.5;
 export const WIRE_ABOVE_COLLAR = 1;
 export const TOP_HOLE = 34;
 export const PLAT = {len: 250, wid: 110, hole: 25};
@@ -141,7 +140,7 @@ export function round1(v) { return Math.round(v * 10) / 10; }
 
 /** 出線孔在壁板本地座標。x 向右、y 從板底（含插入底板的榫）往上，組裝後 y 就是世界 Z。 */
 export function wireHole(baseTop, T, tube, slotFit) {
-  const x0 = round1(Math.max(T / 2 + WIRE_GUSSET_GAP, slotFit / 2));
+  const x0 = round1(Math.max(T / 2 + WIRE_WOOD, slotFit / 2 + WIRE_WOOD));
   const x1 = round1(tube / 2 - T - WIRE_WOOD);
   const y1 = round1(baseTop + 2 + WIRE.h);
   const y0 = round1(baseTop + T + WIRE_ABOVE_COLLAR);
