@@ -1,6 +1,8 @@
 import {spawn} from 'node:child_process';
 import {mkdir, copyFile} from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
+import {compute} from '../src/calc.mjs';
+import {wireZoneSvg} from '../src/draw.mjs';
 
 const port = 8765;
 const root = new URL('../docs/', import.meta.url);
@@ -32,7 +34,9 @@ try {
   ok(Number(sf4) > 1.5, `預設 4 m/s 係數 ${sf4} 大於 1.5`);
   const laserTitle = await page.$eval('#laser-title', el => el.textContent);
   const heading = await page.$eval('header h1', el => el.textContent);
-  ok(heading.includes('v1.2.0'), '頁首版本 ' + heading);
+  await (await page.$('header')).screenshot({path: `${outDir}/00-header.png`});
+  ok(heading.includes('v1.2.1'), '頁首版本 ' + heading);
+  ok(text.includes('出線孔') && text.includes('套框') && text.includes('7.2') && text.includes('10.25'), '摘要寫出出線孔與六角孔');
   ok(!text.includes('執行長') && !laserTitle.includes('執行長'), '頁面沒有不該出現的稱呼');
   ok(laserTitle.includes('7 mm 900×450 mm 共 1 張') && laserTitle.includes('5 mm 600×450 mm 共 1 張'), '排版標題 ' + laserTitle);
   ok(!text.includes('壁板長到'), '預設主軸高度沒有超出提示');
@@ -71,6 +75,16 @@ try {
     await view.close();
     ok(true, '預覽 ' + sh.id);
   }
+  const zoneSvg = wireZoneSvg(compute({}));
+  const zw = Number(zoneSvg.match(/width="([\d.]+)mm"/)[1]);
+  const zh = Number(zoneSvg.match(/height="([\d.]+)mm"/)[1]);
+  const zonePage = await browser.newPage();
+  const scale = 18;
+  await zonePage.setViewport({width: Math.ceil(zw * scale) + 36, height: Math.ceil(zh * scale) + 36, deviceScaleFactor: 2});
+  await zonePage.setContent(`<!doctype html><style>body{margin:16px;background:#fff}svg{width:${Math.round(zw * scale)}px;height:${Math.round(zh * scale)}px;display:block}</style>${zoneSvg.replace(/^<\?xml[^>]*>\s*/, '')}`, {waitUntil: 'load'});
+  await zonePage.screenshot({path: `${outDir}/wire-zone.png`});
+  await zonePage.close();
+  ok(zoneSvg.includes('出線孔') && zoneSvg.includes('補強板') && zoneSvg.includes('套框'), '出線孔放大圖');
   await page.evaluate(() => window.__wsd.pose(60));
   await new Promise(r => setTimeout(r, 200));
   await (await page.$('#fig-top')).screenshot({path: `${outDir}/07-yaw.png`});
