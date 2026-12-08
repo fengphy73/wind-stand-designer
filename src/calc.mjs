@@ -47,6 +47,14 @@ export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
 export const HEX_CORNER = 7;             // 主軸六角對角
 export const NUT_AF = 7.6;               // M4 螺帽對邊 7.0，實切 7.2 太緊，改開 7.6
+export const M4_NUT_H = 3.2;             // M4 螺帽高度
+export const FRAME_STEEL = 0.8;          // 轉盤上框鋼板厚，估計值
+export const WOOD_HEAD = 1.9;            // 木螺絲頭厚，估計值，要放進上下框空隙
+export const WOOD_LEN = 6;               // 3.5×6，長度從頭部底面到尖端
+export const BOLT_LOWER = 12;            // 下框 M4×12
+export const BOLT_PLATFORM = 22;         // 齒輪上板＋D1 鎖 C1
+export const BOLT_GEN = 12;              // 發電機 M4×12
+export const GEN_QTY = 4;                // 發電機兩處、兩側各一
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
@@ -169,6 +177,64 @@ export function baseNetAreaMm2(base, slotFit) {
   return outline - wins - baseTenonArea(slotFit);
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
+
+/** 平台螺絲穿過齒輪上板、D1、C1 之後的長度。板厚改了，露出量和到 C2 的間隙跟著變。 */
+export function platformBolt(p) {
+  const grip = p.gearPlateT + p.gearPlateT + p.deckT;
+  const proud = round1(BOLT_PLATFORM - grip);
+  const tipToC2 = round1(TURN.thick - proud);
+  const nutPast = round1(proud - M4_NUT_H);
+  const tipToTop = round1(p.deckT - (WOOD_LEN - FRAME_STEEL));
+  return {grip, proud, tipToC2, nutPast, tipToTop, nutFull: proud + 1e-9 >= M4_NUT_H};
+}
+
+/** 整台實際用到的螺絲。長度常數在上面，不要在說明裡另寫一套。 */
+export function screwList(p) {
+  const b = platformBolt(p);
+  const rows = [
+    {
+      where: '轉盤上框鎖進 C1 轉盤上板',
+      spec: `木螺絲 3.5×${WOOD_LEN}（不沉頭）`,
+      qty: 4, nuts: 0,
+      dir: '由下往上',
+      nut: '無',
+      note: `十字 Ø3 導孔。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
+    },
+    {
+      where: '轉盤下框鎖 C2 轉盤下板，螺帽在 C3 柱頂板',
+      spec: `盤頭 M4×${BOLT_LOWER}`,
+      qty: 4, nuts: 4,
+      dir: '由上往下',
+      nut: 'M4 螺帽 ×4，放進 C3 六角槽',
+      note: '從 C1 對角 Ø10 孔把轉機頭對準。',
+    },
+    {
+      where: '齒輪上板與 D1 齒輪底板・加長鎖到 C1',
+      spec: `盤頭 M4×${BOLT_PLATFORM}`,
+      qty: 4, nuts: 4,
+      dir: '由上往下',
+      nut: 'M4 螺帽 ×4，在 C1 底下',
+      note: `對離前緣 55 與 135 的兩排。穿過 ${b.grip} mm 後露出 ${b.proud.toFixed(1)} mm，${b.nutFull ? '螺帽吃滿' : '螺帽未吃滿'}，尾端離 C2 頂面 ${b.tipToC2.toFixed(1)} mm。`,
+    },
+    {
+      where: '發電機鎖在齒輪組',
+      spec: `盤頭 M4×${BOLT_GEN}`,
+      qty: GEN_QTY, nuts: 0,
+      dir: '由齒輪底板鎖向發電機',
+      nut: '無另配螺帽',
+      note: '原齒輪組，兩側各兩顆。孔位這次沒有改。',
+    },
+  ];
+  const totals = [];
+  for (const row of rows) {
+    let t = totals.find(x => x.spec === row.spec);
+    if (!t) { t = {spec: row.spec, qty: 0, nuts: 0}; totals.push(t); }
+    t.qty += row.qty;
+    t.nuts += row.nuts;
+  }
+  const nutTotal = rows.reduce((s, r) => s + r.nuts, 0);
+  return {rows, totals, nutTotal, bolt: b};
+}
 
 /** 目前設計：主軸中心在齒輪上板頂面往上 70 mm，30 倍再加 5 mm。calcD 對照仍用 80／85，才能對上 json。 */
 export function shaftH(gear, legacy = false) {

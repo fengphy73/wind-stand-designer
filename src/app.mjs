@@ -4,6 +4,7 @@ import Module from 'manifold-3d';
 import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
   HUB_R, ROTOR_X, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
+  screwList, FRAME_STEEL, WOOD_HEAD,
   BASE_FRAME, BASE_CROSS, BASE_WINDOW_R,
 } from './calc.mjs';
 import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
@@ -62,6 +63,8 @@ app.innerHTML = `
     <section class="panel card" id="view-parts">
       <h2>零件與下載</h2>
       <div id="bom"></div>
+      <h3 style="margin:14px 0 6px">螺絲清單</h3>
+      <div id="screws"></div>
       <div class="btns">
         <button type="button" data-stl="hub">下載加長輪轂 STL（六角孔）</button>
       </div>
@@ -251,7 +254,7 @@ function paint2d() {
     <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}，外框四角 R10。四個象限各一個圓角窗，外框寬 ${BASE_FRAME} mm，十字寬 ${BASE_CROSS} mm，窗角 R${BASE_WINDOW_R}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
     <p class="note">出線孔在標了「B2 上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠 A2 也至少留 3 mm。離 A1 底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過 A3 柱腳框。上緣沒有再抬高，離下方 B4 底緣只剩 3 mm。</p>
     <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。D1 齒輪底板・加長才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。D2 尾桿厚 ${BOOM.thick} mm，底面貼在 D1 頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
-    <p class="note">${spec.turnNote} 螺絲：木螺絲 3.5×6 ×4（上框由下往上鎖進 C1 十字 Ø3 導孔）、下框 M4×12 ×4（從 C1 對角 Ø10 穿過，螺帽在 C3）、平台 M4×20 ×4 加螺帽（從上往下鎖 D1 與齒輪上板到 C1，螺帽在 C1 底下，對離前緣 55 與 135）。C2 十字方向不再開孔。C3 方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），不用另外開槽，C2 壓在榫頂上面。偏航可以轉滿一圈。上框鋼板厚度與上下框空隙是估計值，拿到轉盤後請量測確認：木螺絲頭約 1.9 mm，要放得進上下框空隙。</p>
+    <p class="note">${spec.turnNote} C2 十字方向不再開孔。C3 方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），不用另外開槽，C2 壓在榫頂上面。偏航可以轉滿一圈。上框鋼板厚 ${FRAME_STEEL} mm、上下框空隙是估計值，拿到轉盤後請量測確認：木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。螺絲規格見下方清單。</p>
     <p class="note">${state.yawType === 'bearing' ? '目前是軸承轉軸版，只是概念：兩顆 KFL08 相距約 90，夾 Ø8 鋼軸，裝在 70×70 盒裡。孔距 37 或 36 都待確認，沒有正式雷切檔。' : '目前是 3 寸轉盤版。'} 待確認：${spec.pending.join('；')}。</p>
     <p class="note">塔重 <b data-k="tower">${Math.round(spec.towerMass)}</b> g，整機 <b data-k="total">${Math.round(spec.totalMass)}</b> g（密度 ${state.density} g/cm³，上半部沿用 ${Math.round(spec.upper)} g）。4 m/s 塔頂撓度 <b data-k="defl">${spec.deflTop.toFixed(3)}</b> mm。葉尖離底板 ${cl.abovePlate.toFixed(0)} mm，扣彎曲預留後 ${cl.abovePlateAfter.toFixed(0)} mm。葉根後緣距齒輪前緣 ${cl.rootGap.toFixed(1)} mm。</p>
     <table class="compare"><thead><tr><th></th><th>目前</th><th>calcD.json 原假設（隔板 4、葉長 380、輪轂 480、塔頂 80）</th></tr></thead><tbody>
@@ -307,6 +310,12 @@ function paint2d() {
     <tr><td>合計</td><td>${Math.round(spec.totalMass)}</td><td>4 m/s 安全係數 ${sf4.toFixed(2)}</td></tr>
     </tbody></table>
     <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×350、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。</p>`;
+  const screws = screwList(spec.params);
+  const screwRows = screws.rows.map(r => `<tr><td>${r.where}</td><td>${r.spec}</td><td>${r.qty}</td><td>${r.dir}</td><td>${r.nut}</td><td>${r.note}</td></tr>`).join('');
+  const screwTotals = screws.totals.map(t => `<tr><td>${t.spec}</td><td>${t.qty} 顆</td><td>${t.nuts ? t.nuts + ' 顆' : '無'}</td></tr>`).join('');
+  $('#screws').innerHTML = `<table id="screw-table"><thead><tr><th>用在哪裡</th><th>規格與頭型</th><th>數量</th><th>方向</th><th>螺帽／墊片</th><th>備註</th></tr></thead><tbody>${screwRows}</tbody></table>
+    <table><thead><tr><th>規格合計</th><th>螺絲</th><th>螺帽</th></tr></thead><tbody>${screwTotals}<tr><td>M4 螺帽合計</td><td></td><td>${screws.nutTotal} 顆</td></tr></tbody></table>
+    <p class="note">沒有另配墊片。上框鋼板厚 ${FRAME_STEEL} mm、上下框空隙是估計值，拿到轉盤後請量測確認。木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。</p>`;
 }
 
 function clearGroup(g) {
