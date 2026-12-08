@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM} from '../src/calc.mjs';
-import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, limitAngle, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
+import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
 
@@ -161,7 +161,8 @@ ok(Math.abs(bB.max[0] - (GEAR_FRONT_X - GEAR_PLATE.len - 20)) < 0.3 && Math.abs(
 for (const s of solids) s.solid.delete();
 const hb = pr.hub.solid.boundingBox();
 ok(Math.abs((hb.max[0] - hb.min[0]) - 70) < 0.2 && Math.abs((hb.max[2] - hb.min[2]) - 75) < 0.2, `輪轂包絡 ${[0, 1, 2].map(i => (hb.max[i] - hb.min[i]).toFixed(1)).join('×')}（直徑 70、長 75）`);
-ok(limitAngle() > 165 && limitAngle() < 172, `限位約 ±${limitAngle().toFixed(1)}°`);
+ok(!pr.ring && !pr.pin && pr.hub && pr.mount && Object.keys(pr).sort().join(',') === 'hub,mount', `列印實體 ${Object.keys(pr).join('、')}`);
+ok(!laserParts(spec).some(p => p.id === 'stop' || String(p.name).includes('C4') || p.short === 'C4'), '雷切零件沒有 C4');
 
 for (const [name, svgText] of [['正視', frontView(spec)], ['側視', sideView(spec, 0)], ['俯視', topView(spec, 40)], ['圖', sfChart(spec)]]) {
   ok(svgText.includes('<svg') && /[\u4e00-\u9fff]/.test(svgText), name + ' 有圖也有中文');

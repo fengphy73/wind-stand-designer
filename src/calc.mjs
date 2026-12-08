@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.3 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.4 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -50,8 +50,6 @@ export const BOOM = {len: 350, wid: 30, thick: 5};
 export const DECK = 130;                 // 轉盤上下木板邊長
 export const DECK_T = 7;
 export const SHAFT_ABOVE_BASE = 500;     // 25 倍：主軸離底板頂面
-export const PIN_R = 58;                 // 擋銷距中心
-export const LIMIT_DEG = 169;
 export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
@@ -67,7 +65,6 @@ export const E_MPA = 6000;
 export const GLUE_G = 15;
 export const UPPER_25 = 661;             // 上半部＋轉盤下板（calcD：631+30）
 export const UPPER_30 = 666;             // 30 倍齒輪組重 5 g
-export const YAW_LIMIT = 170;
 export const CYL_R = 500;
 export const CYL_H = 1000;
 export const REF_HUB = 480;

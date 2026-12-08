@@ -2,7 +2,7 @@
 import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
   HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
-  GEAR_HOLE_XS, STUD_XS, DECK, PIN_R, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
+  GEAR_HOLE_XS, STUD_XS, DECK, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
   BASE_CORNER_R, BASE_CROSS, baseWindowSize,
 } from './calc.mjs';
 
@@ -189,7 +189,6 @@ export function laserParts(spec) {
   push(plates.upper);
   push(plates.l1);
   push(plates.l2);
-  push(plates.stop);
 
   const boom = boomGeom(spec);
   push(part('boom', 'D2 尾桿 30×5×350', 1, boom.outline, boom.holes, boom.eng, 'D2'));
@@ -356,10 +355,7 @@ function yawPlates(spec) {
     {kind: 'text', text: 'C3 方孔接榫', x: 0, y: S - 8},
     {kind: 'text', text: 'C3 平邊朝柱', x: 0, y: -S + 8},
   ], 'C3');
-  const stop = part('stop', 'C4 限位塊', 1, rect(0, 0, 22, 14), [], [
-    {kind: 'text', text: 'C4', x: 11, y: 7},
-  ], 'C4');
-  return {upper, l1, l2, stop};
+  return {upper, l1, l2};
 }
 
 function tubeSocket(side, chamfer) {
@@ -446,7 +442,7 @@ export function fitWarnings(spec, stocks = stocksOf(spec.params)) {
 /** 7 mm：底板、上木板、下木板 L1、L2。其餘雷切件走 5 mm。對不上就回 0，交給頁面提示。 */
 export function stockOf(id) {
   if (id === 'base' || id === 'upper' || id === 'l1' || id === 'l2') return 7;
-  if (id === 'collar' || id === 'boom' || id === 'gear-lower' || id === 'stop'
+  if (id === 'collar' || id === 'boom' || id === 'gear-lower'
     || id.startsWith('wall-') || id.startsWith('dia-') || id.startsWith('gus-') || id.startsWith('gear-guide-')) return 5;
   return 0;
 }
@@ -724,11 +720,6 @@ function extrude(M, polys, h) {
   return solid;
 }
 
-export function limitAngle(pinR = 1.1, tabHalf = 6, R = 14) {
-  const pinDeg = Math.asin(pinR / R) * 180 / Math.PI;
-  return 180 - tabHalf - pinDeg;
-}
-
 export function buildPrinted(M, spec) {
   const {Manifold} = M;
   M.setCircularSegments(48);
@@ -759,36 +750,6 @@ export function buildPrinted(M, spec) {
   }
   out.hub = finishPrint(M, hub, '加長輪轂');
 
-  // 限位環
-  const ringOD = 33.2, ringID = 18, ringH = spec.T;
-  let ring = Manifold.cylinder(ringH, ringOD / 2, ringOD / 2, 64, false);
-  const ringBore = Manifold.cylinder(ringH + 2, ringID / 2, ringID / 2, 40, false).translate([0, 0, -1]);
-  const ring3 = ring.subtract(ringBore); ring.delete(); ringBore.delete(); ring = ring3;
-  const tabHalf = 6 * Math.PI / 180;
-  const tabPts = [[0, 0]];
-  const r0 = 7, r1 = 16;
-  for (let i = 0; i <= 8; i++) {
-    const a = -tabHalf + 2 * tabHalf * i / 8;
-    tabPts.push([Math.sin(a) * r1, Math.cos(a) * r1]);
-  }
-  for (let i = 8; i >= 0; i--) {
-    const a = -tabHalf + 2 * tabHalf * i / 8;
-    tabPts.push([Math.sin(a) * r0, Math.cos(a) * r0]);
-  }
-  const tabCs = new M.CrossSection([ccw(tabPts)]);
-  const tab = tabCs.extrude(8).translate([0, 0, ringH]);
-  tabCs.delete();
-  const ring4 = ring.add(tab); ring.delete(); tab.delete(); ring = ring4;
-  out.ring = finishPrint(M, ring, '限位環');
-
-  // 擋銷：底座＋Ø2.2 銷，銷朝上方便列印
-  let pin = Manifold.cube([18, 12, 4], false).translate([-9, -6, 0]);
-  const screw = Manifold.cylinder(8, 1.6, 1.6, 20, false).translate([-4, 0, -2]);
-  const pin3 = pin.subtract(screw); pin.delete(); screw.delete(); pin = pin3;
-  const peg = Manifold.cylinder(14, 1.1, 1.1, 20, false).translate([5, 0, 4]);
-  const pin4 = pin.add(peg); pin.delete(); peg.delete(); pin = pin4;
-  out.pin = finishPrint(M, pin, '限位擋銷');
-
   // 尾桿座：兩頰夾住平放的尾桿，一端留橋連接。開口朝上列印，裝到平台上時尾桿貼著平台。
   const mountH = spec.T + 8;
   let mount = Manifold.cube([56, 42, mountH], false).translate([-28, -21, 0]);
@@ -799,8 +760,6 @@ export function buildPrinted(M, spec) {
     const n = mount.subtract(h); mount.delete(); h.delete(); mount = n;
   }
   out.mount = finishPrint(M, mount, '尾桿座');
-
-  out.limitDeg = limitAngle();
   return out;
 }
 
@@ -904,8 +863,6 @@ export function buildLaserSolids(M, spec) {
     lay(byId.l2, spec.stack.zL2Bot, false, 'C3 柱頂板', spec.params.deckT);
     lay(byId.l1, spec.stack.zL1Bot, false, 'C2 轉盤下板', spec.params.deckT);
     lay(byId.upper, spec.stack.zUpperBot, true, 'C1 轉盤上板', spec.params.deckT);
-    const stopSrc = byId.stop;
-    solids.push({id: 'stop', name: 'C4 限位塊', yaw: false, solid: extrude(M, [stopSrc.outline, ...stopSrc.holes], T).translate([-PIN_R, -7, spec.stack.zL1Top])});
   } else {
     const box = Manifold.cube([70, 70, 40], true);
     solids.push({id: 'bearing-box', name: '軸承盒（待確認）', yaw: false, solid: box.translate([0, 0, spec.stack.zL2Bot + 20])});

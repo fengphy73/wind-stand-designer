@@ -1,7 +1,7 @@
 // 正視、側視、俯視、偏航掃掠、安全係數圖、爆炸圖。純 SVG，參數一變就重畫。
 import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
-  HUB_R, OVERHANG, ROTOR_X, TURN, YAW_LIMIT,
+  HUB_R, OVERHANG, ROTOR_X, TURN,
 } from './calc.mjs';
 import {baseFeatures, gussetPoly, laserParts, wallOutline} from './make.mjs';
 
@@ -21,7 +21,7 @@ export const STEPS = [
   '3 寸轉盤相對方柱轉 45°，讓四個安裝孔落在十字方向，夾在 C1 轉盤上板與 C2 轉盤下板之間。',
   '方管頂端套進 C3 柱頂板。四片壁板頂端各留一條榫，寬 20 mm、長度等於 C3 的板厚，插進 C3 中間的方孔來定位，不用另外開槽。C2 壓在榫頂上面。下框螺帽放進 C3 六角孔，平邊朝向方柱。',
   'C2 用 M4 盤頭由上往下鎖轉盤下框（對角四孔）。十字方向的 Ø12 是讓套筒從下面伸進去。',
-  'C1 用 M4 沉頭鎖轉盤上框（十字四孔）。對角 Ø10 是讓位。C4 限位塊黏在 C2 頂面，擋銷鎖在 C1、距中心 58 mm。',
+  'C1 用 M4 沉頭鎖轉盤上框（十字四孔）。對角 Ø10 是讓位。偏航可以轉滿一圈。',
   'D1 齒輪底板・加長用 C1 的 4 顆 M4 鎖上，可以整組拆下。兩片齒輪底板各 5 mm。D1 才往尾端加長 80 mm（全長 270，後段寬 50），上板不加長。D2 尾桿厚 5 mm，底面貼在 D1 頂面。刻了「接下板」的那一端對準 D1 兩孔（孔距 30 mm），另一端刻「接尾翼」。孔對離前緣 55 與 135 的兩排（距長邊 10）。內框窗是切穿的，不再另割 Ø20。',
   '加長輪轂套上主軸（孔徑請依實測），三片葉片鎖在輪轂圓盤上。導線從 B2 出線孔拉出，標明正負極。',
 ];
@@ -194,18 +194,7 @@ export function topView(spec, yaw = 0) {
   const rot = (x, y) => [x * Math.cos(yr) - y * Math.sin(yr), x * Math.sin(yr) + y * Math.cos(yr)];
   const radiusBad = spec.env.tipOver > 0 || spec.env.tailOver > 0 || spec.env.baseOver > 0;
   d.circ(0, 0, CYL_R, `fill="${radiusBad ? bad : okc}" fill-opacity="0.05" stroke="${radiusBad ? bad : okc}" stroke-width="2" stroke-dasharray="8 5"`);
-  // 允許偏航扇形（尾翼那側，以對風為 0）
-  // 允許範圍：對風（+X，畫面右側）左右各 170°。紅弧是順風側轉不過去的約 20°。
-  const a0 = -YAW_LIMIT * Math.PI / 180, a1 = YAW_LIMIT * Math.PI / 180;
-  const arc = [[0, 0]];
-  for (let i = 0; i <= 64; i++) {
-    const a = a0 + (a1 - a0) * i / 64;
-    arc.push([Math.cos(a) * (CYL_R - 8), Math.sin(a) * (CYL_R - 8)]);
-  }
-  d.poly(arc, 'fill="#1b7f4a" fill-opacity="0.08" stroke="#1b7f4a" stroke-width="1.5"');
-  d.text(CYL_R - 180, 36, `可偏航 ±${YAW_LIMIT}°`, 16, 'fill="#1b7f4a"');
-  const gap0 = YAW_LIMIT * Math.PI / 180, gap1 = (360 - YAW_LIMIT) * Math.PI / 180;
-  d.raw(`<path d="M${proj(Math.cos(gap0) * CYL_R, Math.sin(gap0) * CYL_R).join(' ')} A${CYL_R} ${CYL_R} 0 0 0 ${proj(Math.cos(gap1) * CYL_R, Math.sin(gap1) * CYL_R).join(' ')}" fill="${bad}" fill-opacity="0.18" stroke="${bad}" stroke-width="3"/>`);
+  d.text(CYL_R - 220, 36, '偏航可整圈轉動', 16, 'fill="#1b7f4a"');
 
   // 底板（不轉）。外框、圓角窗和雷切、3D 同一條折線。
   const baseFeat = baseFeatures(spec);
