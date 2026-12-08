@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
-import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM} from '../src/calc.mjs';
+import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN} from '../src/calc.mjs';
 import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
@@ -24,6 +24,34 @@ ok(names.filter(n => n === 'B4 隔板').length === 2, 'B4 隔板 2 片（另有�
 ok(names.filter(n => n === 'A2 補強片').length === 4, 'A2 補強片 4 片');
 const up = g7.sheets.flatMap(s => s.items).find(i => i.part.id === 'upper').part;
 ok(Math.abs(up.w - 130) < 0.1 && Math.abs(up.h - 130) < 0.1 && up.holes.length >= 12, `C1 ${up.w.toFixed(0)}，孔 ${up.holes.length}`);
+function holeR(h) {
+  let cx = 0, cy = 0;
+  for (const p of h) { cx += p[0]; cy += p[1]; }
+  cx /= h.length; cy /= h.length;
+  const rs = h.map(p => Math.hypot(p[0] - cx, p[1] - cy));
+  const r = rs.reduce((a, b) => a + b, 0) / rs.length;
+  const round = Math.max(...rs) - Math.min(...rs) < 0.08;
+  return {cx, cy, r, rad: Math.hypot(cx, cy), round};
+}
+const c1 = up.holes.map(holeR);
+const c1Cross = c1.filter(c => Math.abs(c.rad - TURN.boltR) < 1 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
+const c1Diag = c1.filter(c => Math.abs(c.rad - TURN.boltR) < 1 && Math.abs(Math.abs(c.cx) - Math.abs(c.cy)) < 1);
+const c2part = g7.sheets.flatMap(s => s.items).find(i => i.part.id === 'l1').part;
+const c2 = c2part.holes.map(holeR).filter(c => c.round);
+const c2Big = c2.filter(c => c.r > 4 && Math.abs(c.rad - TURN.boltR) < 2);
+const c2Diag = c2.filter(c => Math.abs(c.rad - TURN.boltR) < 1 && c.r < 3);
+const tipClear = 7 - (6 - 0.8);
+const threadOut = 20 - (5 + 5 + 7);
+const nutH = 3.2;
+const nutGap = TURN.thick - nutH;
+const studs = c1.filter(c => Math.abs(c.r - 2.1) < 0.15 && c.rad > 45);
+const sweep = studs.map(c => c.rad).sort((a, b) => a - b);
+ok(c1Cross.length === 4 && c1Cross.every(c => Math.abs(c.r * 2 - 3) < 0.05) && !up.eng.some(e => e.kind === 'circle'), `C1 十字 Ø${(c1Cross[0].r * 2).toFixed(2)} × ${c1Cross.length}，沒有沉頭圈`);
+ok(c1Diag.length === 4 && c1Diag.every(c => Math.abs(c.r * 2 - 10) < 0.05), `C1 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} × ${c1Diag.length}`);
+ok(c2Big.length === 0 && c2Diag.length === 4 && c2Diag.every(c => Math.abs(c.r * 2 - 4.2) < 0.08), `C2 沒有 Ø12，對角孔 ${c2Diag.length} 個 Ø${(c2Diag[0].r * 2).toFixed(2)}`);
+ok(Math.abs(tipClear - 1.8) < 0.01 && threadOut < nutH && Math.abs(nutGap - 5.6) < 0.05, `螺絲尖離頂面 ${tipClear.toFixed(1)} mm，M4×20 露出 ${threadOut.toFixed(1)} mm，螺帽高 ${nutH}，到 C2 ${nutGap.toFixed(1)} mm`);
+console.log(`量測 C1 十字半徑 ${TURN.boltR} Ø${(c1Cross[0].r * 2).toFixed(2)} 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} 木螺絲尖離 C1 頂面 ${tipClear.toFixed(2)} mm`);
+console.log(`量測 M4×20 穿過 17 mm 後露出 ${threadOut.toFixed(2)} mm，螺帽 3.2 mm，短 ${ (nutH - threadOut).toFixed(2) } mm；螺帽底到 C2 頂 ${nutGap.toFixed(2)} mm；掃掠半徑 ${sweep.map(v => v.toFixed(2)).join('、')} mm`);
 function pairGap(a, b) {
   const xGap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
   const yGap = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1);

@@ -319,24 +319,19 @@ function yawPlates(spec) {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
   };
-  const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 4.2));
+  // 十字：Ø3 木螺絲導孔，由下往上鎖上框，不沉頭。對角 Ø10 讓下框 M4 從上面穿過。
+  const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 3));
   const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 10));
-  const clear12 = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 12));
   const studs = [];
   const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
   for (const from of STUD_XS) for (const s of [1, -1]) {
     studs.push(circlePts(GEAR_FRONT_X - from, s * yRow, 2.1, 20));
   }
-  const sink = [0, 90, 180, 270].map(a => {
-    const r = a * Math.PI / 180;
-    return {kind: 'circle', x: Math.cos(r) * TURN.boltR, y: Math.sin(r) * TURN.boltR, r: 4};
-  });
   const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs], [
     {kind: 'text', text: `C1・${deckT} mm`, x: 0, y: S - 8},
     {kind: 'text', text: 'C1 4×M4 鎖齒輪組', x: 0, y: -S + 8},
-    ...sink,
   ], 'C1');
-  const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...clear12], [
+  const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2))], [
     {kind: 'text', text: 'C2 鎖下框', x: 0, y: S - 8},
   ], 'C2');
   const socket = tubeSocket(spec.OUT + 0.4, SOCKET_CHAMFER);
