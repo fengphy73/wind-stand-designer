@@ -190,7 +190,7 @@ for (const nut of byId.l2.holes.slice(1)) {
   nutAfs.push(hi - lo);
 }
 const nutAf = Math.min(...nutAfs);
-ok(NUT_AF === 7.2 && Math.abs(nutAf - 7.2) < 0.03, `L2 六角孔對邊標稱 ${NUT_AF}、量到 ${nutAf.toFixed(3)} mm`);
+ok(NUT_AF === 7.6 && Math.abs(nutAf - 7.6) < 0.03, `L2 六角孔對邊標稱 ${NUT_AF}、量到 ${nutAf.toFixed(3)} mm`);
 ok(nutWood >= 5 && Math.abs(nutWood - l2Clearance().gapFlat) < 0.05, `L2 螺帽孔旁邊的木料最薄 ${nutWood.toFixed(2)} mm（公式 ${l2Clearance().gapFlat.toFixed(2)}）`);
 ok(!byId.l2.holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), 'L2 不再另割 Ø20');
 ok(!byId['gear-lower'].holes.some(h => Math.abs(circleInfo(h).r - 10) < 0.4), '齒輪下板不再另割 Ø20');
@@ -414,7 +414,23 @@ console.log(`量測 7mm ${g7.sheets.length} 張 ${g7.w}×${g7.h} 零件 ${g7.she
 console.log(`量測 沙袋框離孔 ${bagDist.toFixed(2)} mm、離板邊 ${edgeGap.toFixed(2)} mm`);
 console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${pitches.map(v => v.toFixed(2)).join('/')} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm`);
 console.log(`量測 下板凸耳孔離邊緣 ${lugEdge.toFixed(2)} mm`);
-console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 對邊 ${nutAf.toFixed(3)} 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
+function vertexSpan(poly) {
+  let d = 0;
+  for (let i = 0; i < poly.length; i++) for (let j = i + 1; j < poly.length; j++) {
+    d = Math.max(d, Math.hypot(poly[i][0] - poly[j][0], poly[i][1] - poly[j][1]));
+  }
+  return d;
+}
+const l2Nuts = byId.l2.holes.slice(1);
+const nutCorner = Math.min(...l2Nuts.map(vertexSpan));
+let nutEdge = Infinity, nutBetween = Infinity;
+for (const nut of l2Nuts) nutEdge = Math.min(nutEdge, boundaryGap(nut, byId.l2.outline));
+for (let i = 0; i < l2Nuts.length; i++) for (let j = i + 1; j < l2Nuts.length; j++) {
+  nutBetween = Math.min(nutBetween, minDist(l2Nuts[i], l2Nuts[j]));
+}
+ok(Math.abs(nutCorner - NUT_AF / Math.cos(Math.PI / 6)) < 0.05, `L2 六角孔對角 ${nutCorner.toFixed(3)} mm`);
+ok(nutEdge > 3 && nutBetween > 3, `L2 六角孔到板邊 ${nutEdge.toFixed(2)} mm、兩孔之間 ${nutBetween.toFixed(2)} mm`);
+console.log(`量測 L2 螺帽孔旁木料 ${nutWood.toFixed(2)} mm 對邊 ${nutAf.toFixed(3)} 對角 ${nutCorner.toFixed(3)} 到板邊 ${nutEdge.toFixed(2)} 兩孔之間 ${nutBetween.toFixed(2)} 螺柱孔徑 ${(studs[0].r * 2).toFixed(2)} mm`);
 console.log(`量測 出線孔 x ${wireBox.x0.toFixed(2)}–${wireBox.x1.toFixed(2)} y ${wireBox.y0.toFixed(2)}–${wireBox.y1.toFixed(2)} 寬 ${(wireBox.x1 - wireBox.x0).toFixed(2)} 高 ${(wireBox.y1 - wireBox.y0).toFixed(2)} 採用 11.4×16`);
 console.log(`量測 離底板頂面 ${(wireBox.y0 - spec.baseT).toFixed(2)}–${(wireBox.y1 - spec.baseT).toFixed(2)} 離插槽邊 ${toSlotEdge.toFixed(2)} 離補強板面 ${toGussetFace.toFixed(2)} 離套框 ${toCollar.toFixed(2)}`);
 console.log(`量測 到隔板底緣 ${toDia.toFixed(2)} 到隔板槽下緣 ${toDiaSlot.toFixed(2)} 到指接缺口 ${sideWood.toFixed(2)} 周圍木料 ${woodAround.toFixed(2)}`);

@@ -3,7 +3,7 @@ import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
   HUB_R, OVERHANG, ROTOR_X, TURN, YAW_LIMIT,
 } from './calc.mjs';
-import {gussetPoly, wallOutline} from './make.mjs';
+import {gussetPoly, laserParts, wallOutline} from './make.mjs';
 
 const fmt = (v, d = 0) => Number(v).toFixed(d);
 const bad = '#b42318';
@@ -386,6 +386,117 @@ export function wireZoneSvg(spec) {
 <text x="${X(-gussetHalf - 0.4).toFixed(2)}" y="${Y(yHi - 1.2).toFixed(2)}" font-size="1.8" font-family="sans-serif" fill="#a65312" text-anchor="end">補強板</text>
 <text x="${X(xLo + 0.6).toFixed(2)}" y="${Y((spec.baseT + collarTop) / 2).toFixed(2)}" font-size="1.8" font-family="sans-serif" fill="#0f6e58">套框</text>
 <text x="${(padL + (xHi - xLo) / 2).toFixed(2)}" y="5.2" font-size="2.6" font-family="sans-serif" fill="#1d2a33" text-anchor="middle">壁板出線孔（含補強板與套框）</text>
+${lines}
+</svg>`;
+}
+
+/** L2 六角孔放大圖。1 單位 = 1 mm，給人看尺寸，不是雷切檔。 */
+export function l2ZoneSvg(spec) {
+  const l2 = laserParts(spec).find(p => p.id === 'l2');
+  const socket = l2.holes[0];
+  const nuts = l2.holes.slice(1);
+  const distSeg = (px, py, ax, ay, bx, by) => {
+    const dx = bx - ax, dy = by - ay, l2s = dx * dx + dy * dy;
+    let t = l2s < 1e-12 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2s;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx, qy = ay + t * dy;
+    return {d: Math.hypot(px - qx, py - qy), x: qx, y: qy};
+  };
+  const pair = (a, b) => {
+    let best = {d: Infinity};
+    for (const p of a) for (let i = 0; i < b.length; i++) {
+      const q = b[i], r = b[(i + 1) % b.length];
+      const hit = distSeg(p[0], p[1], q[0], q[1], r[0], r[1]);
+      if (hit.d < best.d) best = {d: hit.d, x0: p[0], y0: p[1], x1: hit.x, y1: hit.y};
+    }
+    for (const p of b) for (let i = 0; i < a.length; i++) {
+      const q = a[i], r = a[(i + 1) % a.length];
+      const hit = distSeg(p[0], p[1], q[0], q[1], r[0], r[1]);
+      if (hit.d < best.d) best = {d: hit.d, x0: hit.x, y0: hit.y, x1: p[0], y1: p[1]};
+    }
+    return best;
+  };
+  const center = poly => {
+    let x = 0, y = 0;
+    for (const p of poly) { x += p[0]; y += p[1]; }
+    return [x / poly.length, y / poly.length];
+  };
+  const span = (poly, ux, uy) => {
+    let lo = Infinity, hi = -Infinity, plo = null, phi = null;
+    for (const p of poly) {
+      const t = p[0] * ux + p[1] * uy;
+      if (t < lo) { lo = t; plo = p; }
+      if (t > hi) { hi = t; phi = p; }
+    }
+    return {d: hi - lo, lo: plo, hi: phi};
+  };
+  const nutInfo = nuts.map(poly => {
+    const [cx, cy] = center(poly);
+    const len = Math.hypot(cx, cy) || 1;
+    const flat = span(poly, -cx / len, -cy / len);
+    const edges = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      edges.push({mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2});
+    }
+    edges.sort((p, q) => Math.hypot(p.mx, p.my) - Math.hypot(q.mx, q.my));
+    let corner = 0;
+    for (let i = 0; i < poly.length; i++) for (let j = i + 1; j < poly.length; j++) {
+      corner = Math.max(corner, Math.hypot(poly[i][0] - poly[j][0], poly[i][1] - poly[j][1]));
+    }
+    return {poly, cx, cy, flat, corner, flatIn: edges[0], flatOut: edges[edges.length - 1]};
+  });
+  const af = Math.min(...nutInfo.map(n => n.flat.d));
+  const corner = Math.min(...nutInfo.map(n => n.corner));
+  const toSocket = nuts.map(n => pair(n, socket)).reduce((a, b) => a.d < b.d ? a : b);
+  const toEdge = nuts.map(n => pair(n, l2.outline)).reduce((a, b) => a.d < b.d ? a : b);
+  let between = {d: Infinity};
+  for (let i = 0; i < nuts.length; i++) for (let j = i + 1; j < nuts.length; j++) {
+    const hit = pair(nuts[i], nuts[j]);
+    if (hit.d < between.d) between = hit;
+  }
+  const shown = nutInfo.find(n => n.cx > 0 && n.cy > 0) || nutInfo[0];
+  const xLo = -78, xHi = 78, yLo = -78, yHi = 78;
+  const padL = 8, padT = 8, padB = 24, font = 2.3;
+  const textW = s => {
+    let w = 0;
+    for (const ch of s) w += ch.charCodeAt(0) < 128 ? font * 0.56 : font;
+    return w;
+  };
+  const X = x => padL + (x - xLo);
+  const Y = y => padT + (yHi - y);
+  const n = v => (Math.round(v * 100) / 100).toFixed(2);
+  const path = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(2)} ${Y(p[1]).toFixed(2)}`).join(' ') + 'Z';
+  const legend = [
+    `對邊 ${n(af)} mm，對角 ${n(corner)} mm，平邊朝柱`,
+    `到八角方孔最薄木料 ${n(toSocket.d)} mm`,
+    `到板邊最薄木料 ${n(toEdge.d)} mm`,
+    `相鄰兩孔之間木料 ${n(between.d)} mm`,
+  ];
+  const W = Math.max(padL + (xHi - xLo) + 6, padL + Math.max(...legend.map(textW)) + 4);
+  const H = padT + (yHi - yLo) + padB;
+  const lines = legend.map((s, i) => `<text x="${padL}" y="${(padT + (yHi - yLo) + 4.2 + i * 3.6).toFixed(2)}" font-size="${font}" font-family="sans-serif" fill="#1d2a33">${esc(s)}</text>`).join('');
+  const dim = (a, b, label) => {
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    return `<line x1="${X(a[0]).toFixed(2)}" y1="${Y(a[1]).toFixed(2)}" x2="${X(b[0]).toFixed(2)}" y2="${Y(b[1]).toFixed(2)}" stroke="#1d2a33" stroke-width="0.2"/>
+<text x="${X(mx).toFixed(2)}" y="${(Y(my) - 0.8).toFixed(2)}" font-size="2.1" font-family="sans-serif" fill="#1d2a33" text-anchor="middle">${esc(label)}</text>`;
+  };
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">
+<title>下木板 L2 六角孔</title>
+<desc>放大看 L2 的四個 M4 螺帽孔。1 單位 = 1 mm。這張是尺寸說明，不是雷切檔。平邊朝柱。</desc>
+<rect width="100%" height="100%" fill="#f6f3ec"/>
+<g fill="#e4cfae" stroke="#6a4b2b" stroke-width="0.35" fill-rule="evenodd">
+<path d="${path(l2.outline)} ${nuts.map(path).join(' ')} ${path(socket)}"/>
+</g>
+<path d="${path(socket)}" fill="none" stroke="#b42318" stroke-width="0.35"/>
+${nuts.map(path).map(d => `<path d="${d}" fill="none" stroke="#b42318" stroke-width="0.4"/>`).join('')}
+<line x1="${X(shown.flatIn.mx).toFixed(2)}" y1="${Y(shown.flatIn.my).toFixed(2)}" x2="${X(shown.flatOut.mx).toFixed(2)}" y2="${Y(shown.flatOut.my).toFixed(2)}" stroke="#1d2a33" stroke-width="0.2"/>
+<text x="${X(shown.flatOut.mx + shown.cx / (Math.hypot(shown.cx, shown.cy) || 1) * 9).toFixed(2)}" y="${Y(shown.flatOut.my + shown.cy / (Math.hypot(shown.cx, shown.cy) || 1) * 9).toFixed(2)}" font-size="2.1" font-family="sans-serif" fill="#1d2a33" text-anchor="middle">對邊 ${n(shown.flat.d)}</text>
+${dim([toSocket.x0, toSocket.y0], [toSocket.x1, toSocket.y1], n(toSocket.d))}
+${dim([toEdge.x0, toEdge.y0], [toEdge.x1, toEdge.y1], n(toEdge.d))}
+${dim([between.x0, between.y0], [between.x1, between.y1], n(between.d))}
+<text x="${(padL + (xHi - xLo) / 2).toFixed(2)}" y="5.4" font-size="3" font-family="sans-serif" fill="#1d2a33" text-anchor="middle">下木板 L2　M4 螺帽孔</text>
 ${lines}
 </svg>`;
 }

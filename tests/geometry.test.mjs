@@ -3,7 +3,7 @@ import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM} from '../src/calc.mjs';
 import {laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, limitAngle, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
-import {frontView, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
+import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
 
 let fail = 0;
 const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fail++; };
@@ -95,6 +95,8 @@ for (const [name, svgText] of [['正視', frontView(spec)], ['側視', sideView(
 }
 const zone = wireZoneSvg(spec);
 ok(zone.includes('出線孔') && zone.includes('補強板') && zone.includes('套框') && zone.includes('mm') && !/scale\s*\(/i.test(zone) && !zone.includes('transform="matrix') && !zone.includes('執行長'), '出線孔放大圖用 mm，沒有另做縮放');
+const l2zone = l2ZoneSvg(spec);
+ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm') && !/scale\s*\(/i.test(l2zone) && !l2zone.includes('transform="matrix') && !l2zone.includes('執行長'), 'L2 放大圖用 mm，沒有另做縮放');
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 ok(html.includes('href="style.css"') && html.includes('src="app.js"') && !html.includes('src="/') && !html.includes('href="/'), '頁面資源用相對路徑');

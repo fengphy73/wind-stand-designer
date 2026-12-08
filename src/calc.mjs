@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.1 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.2 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -51,7 +51,7 @@ export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
 export const HEX_CORNER = 7;             // 主軸六角對角
-export const NUT_AF = 7.2;               // M4 螺帽對邊是 7.0，孔開 7.2，避免卡死
+export const NUT_AF = 7.6;               // M4 螺帽對邊 7.0，實切 7.2 太緊，改開 7.6
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
