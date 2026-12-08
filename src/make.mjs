@@ -163,29 +163,29 @@ export function laserParts(spec) {
     engrave.push(...sandbagMarks(half, inner));
   }
   engrave.push({kind: 'cross', x: 0, y: 0, s: 12});
-  engrave.push({kind: 'text', text: `底板 ${spec.params.base}×${spec.params.baseT} mm`, x: 0, y: 28});
-  push(part('base', `底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, basePts, baseHoles, engrave, '底板'));
+  engrave.push({kind: 'text', text: `A1 ${spec.params.base}×${spec.params.baseT}`, x: 0, y: 28});
+  push(part('base', `A1 底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, basePts, baseHoles, engrave, 'A1'));
 
   const wOut = wallOutline(spec);
-  for (let i = 0; i < 2; i++) push(part('wall-slot-' + i, '壁板（隔板槽）', 1, wOut, wallHoles(spec, 'slot'), [{kind: 'text', text: '上·槽', x: 0, y: spec.wallLen - 14}], '壁板槽'));
-  push(part('wall-wire', '壁板（出線口）', 1, wOut, wallHoles(spec, 'wire'), [{kind: 'text', text: '上·出線', x: 0, y: spec.wallLen - 14}], '出線'));
-  push(part('wall-plain', '壁板', 1, wOut, [], [{kind: 'text', text: '上', x: 0, y: spec.wallLen - 14}], '壁板'));
+  for (let i = 0; i < 2; i++) push(part('wall-slot-' + i, 'B1 壁板・有槽', 1, wOut, wallHoles(spec, 'slot'), [{kind: 'text', text: 'B1 上·槽', x: 0, y: spec.wallLen - 14}], 'B1'));
+  push(part('wall-wire', 'B2 壁板・出線', 1, wOut, wallHoles(spec, 'wire'), [{kind: 'text', text: 'B2 上·出線', x: 0, y: spec.wallLen - 14}], 'B2'));
+  push(part('wall-plain', 'B3 壁板・平', 1, wOut, [], [{kind: 'text', text: 'B3 上', x: 0, y: spec.wallLen - 14}], 'B3'));
 
   const dia = diaphragmPoly(spec);
   const diaHoles = [circlePts(0, 0, spec.holeR, 40)];
   for (let i = 0; i < spec.params.diaphragms; i++) {
-    push(part('dia-' + i, '內隔板', 1, dia, diaHoles, [{kind: 'text', text: '隔' + (i + 1), x: 0, y: spec.INN / 2 - 6}], '隔板'));
+    push(part('dia-' + i, 'B4 隔板', 1, dia, diaHoles, [{kind: 'text', text: 'B4 隔' + (i + 1), x: 0, y: spec.INN / 2 - 6}], 'B4'));
   }
   if (spec.params.diaphragms > 0) {
-    push(part('dia-spare', '內隔板（備品）', 1, dia, diaHoles, [{kind: 'text', text: '備品', x: 0, y: spec.INN / 2 - 6}], '備品'));
+    push(part('dia-spare', 'B4 隔板・備品', 1, dia, diaHoles, [{kind: 'text', text: 'B4 備品', x: 0, y: spec.INN / 2 - 6}], 'B4備'));
   }
 
   const gus = gussetPoly(spec);
-  for (let i = 0; i < 4; i++) push(part('gus-' + i, '三角補強片', 1, gus, [], [{kind: 'text', text: '補強', x: 28, y: 20}], '補強'));
+  for (let i = 0; i < 4; i++) push(part('gus-' + i, 'A2 補強片', 1, gus, [], [{kind: 'text', text: 'A2', x: 28, y: 20}], 'A2'));
 
   const col = rect(-COLLAR / 2, -COLLAR / 2, COLLAR / 2, COLLAR / 2);
   const colHole = rect(-(spec.OUT + 0.4) / 2, -(spec.OUT + 0.4) / 2, (spec.OUT + 0.4) / 2, (spec.OUT + 0.4) / 2);
-  push(part('collar', '柱腳套框', 1, col, [colHole], [{kind: 'text', text: '套框', x: 0, y: COLLAR / 2 - 8}], '套框'));
+  push(part('collar', 'A3 柱腳框', 1, col, [colHole], [{kind: 'text', text: 'A3', x: 0, y: COLLAR / 2 - 8}], 'A3'));
 
   const plates = yawPlates(spec);
   push(plates.upper);
@@ -194,16 +194,16 @@ export function laserParts(spec) {
   push(plates.stop);
 
   const boom = boomGeom(spec);
-  push(part('boom', '尾桿 30×5×350', 1, boom.outline, boom.holes, boom.eng, '尾桿'));
+  push(part('boom', 'D2 尾桿 30×5×350', 1, boom.outline, boom.holes, boom.eng, 'D2'));
 
   const gear = gearCorrection(spec);
-  push(part('gear-lower', '齒輪下板加長 270×5（接尾）', 1, gear.outline, gear.holes, [
-    {kind: 'text', text: '下板·5 mm·加長接尾', x: 240, y: 9},
-  ], '下板'));
+  push(part('gear-lower', 'D1 齒輪底板・加長 270×5', 1, gear.outline, gear.holes, [
+    {kind: 'text', text: 'D1 加長接尾', x: 240, y: 9},
+  ], 'D1'));
   gear.guides.forEach((gd, i) => {
-    push(part('gear-guide-' + i, '尾桿導槽條', 1, gd, [], [
-      {kind: 'text', text: '導槽', x: 30, y: 4},
-    ], '導槽'));
+    push(part('gear-guide-' + i, 'D3 尾桿導條', 1, gd, [], [
+      {kind: 'text', text: 'D3', x: 30, y: 4},
+    ], 'D3'));
   });
 
   return parts;
@@ -276,14 +276,14 @@ function yawPlates(spec) {
     const r = a * Math.PI / 180;
     return {kind: 'circle', x: Math.cos(r) * TURN.boltR, y: Math.sin(r) * TURN.boltR, r: 4};
   });
-  const upper = part('upper', `上木板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs], [
-    {kind: 'text', text: `上木板·${deckT} mm`, x: 0, y: S - 8},
-    {kind: 'text', text: '4×M4 鎖齒輪組，整組可拆', x: 0, y: -S + 8},
+  const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs], [
+    {kind: 'text', text: `C1・${deckT} mm`, x: 0, y: S - 8},
+    {kind: 'text', text: 'C1 4×M4 鎖齒輪組', x: 0, y: -S + 8},
     ...sink,
-  ], '上木板');
-  const l1 = part('l1', `下木板 L1 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...clear12], [
-    {kind: 'text', text: 'L1·鎖下框', x: 0, y: S - 8},
-  ], 'L1');
+  ], 'C1');
+  const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...clear12], [
+    {kind: 'text', text: 'C2 鎖下框', x: 0, y: S - 8},
+  ], 'C2');
   const socket = tubeSocket(spec.OUT + 0.4, SOCKET_CHAMFER);
   const nuts = [45, 135, 225, 315].map(a => {
     const r = a * Math.PI / 180;
@@ -292,13 +292,13 @@ function yawPlates(spec) {
     if (rot < 0) rot += 60;
     return hex(Math.cos(r) * TURN.boltR, Math.sin(r) * TURN.boltR, NUT_AF, rot);
   });
-  const l2 = part('l2', `下木板 L2 130×130×${deckT}`, 1, outline, [socket, ...nuts], [
-    {kind: 'text', text: 'L2·方孔接壁板榫', x: 0, y: S - 8},
-    {kind: 'text', text: '六角孔平邊朝柱', x: 0, y: -S + 8},
-  ], 'L2');
-  const stop = part('stop', '限位擋塊（黏在 L1 頂）', 1, rect(0, 0, 22, 14), [], [
-    {kind: 'text', text: '限位', x: 11, y: 7},
-  ], '限位');
+  const l2 = part('l2', `C3 柱頂板 130×130×${deckT}`, 1, outline, [socket, ...nuts], [
+    {kind: 'text', text: 'C3 方孔接榫', x: 0, y: S - 8},
+    {kind: 'text', text: 'C3 平邊朝柱', x: 0, y: -S + 8},
+  ], 'C3');
+  const stop = part('stop', 'C4 限位塊', 1, rect(0, 0, 22, 14), [], [
+    {kind: 'text', text: 'C4', x: 11, y: 7},
+  ], 'C4');
   return {upper, l1, l2, stop};
 }
 
@@ -332,8 +332,8 @@ function boomGeom() {
   const far = [BOOM.len - 50, BOOM.len - 20];
   const holes = [...near, ...far].map(x => circlePts(x, 0, 2.1, 20));
   const eng = [
-    {kind: 'text', text: '接下板', x: (near[0] + near[1]) / 2, y: 8},
-    {kind: 'text', text: '接尾翼', x: (far[0] + far[1]) / 2, y: 8},
+    {kind: 'text', text: 'D2 接下板', x: (near[0] + near[1]) / 2, y: 8},
+    {kind: 'text', text: 'D2 接尾翼', x: (far[0] + far[1]) / 2, y: 8},
   ];
   return {outline, holes, eng};
 }
@@ -366,7 +366,7 @@ export function fitWarnings(spec, stocks = stocksOf(spec.params)) {
   if (s7) {
     const limit = Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN;
     if (spec.params.base > limit + 0.05) {
-      warns.push(`底板邊長 ${dimText(spec.params.base)} mm 超過 7 mm 板能放的上限 ${dimText(limit)} mm（板材 ${dimText(s7.w)}×${dimText(s7.h)}，四邊各留 ${SHEET_MARGIN} mm）。這片底板排不進板子。`);
+      warns.push(`A1 底板邊長 ${dimText(spec.params.base)} mm 超過 7 mm 板能放的上限 ${dimText(limit)} mm（板材 ${dimText(s7.w)}×${dimText(s7.h)}，四邊各留 ${SHEET_MARGIN} mm）。這片 A1 底板排不進板子。`);
     }
   }
   if (s5 && Number.isFinite(spec.wallLen)) {
@@ -375,9 +375,9 @@ export function fitWarnings(spec, stocks = stocksOf(spec.params)) {
     const above = spec.params.shaftAbove;
     const len = spec.wallLen;
     if (len > longSide + 0.05) {
-      warns.push(`主軸離底板頂面 ${dimText(above)} mm，壁板長到 ${dimText(len)} mm，超過 5 mm 板最長可用的 ${dimText(longSide)} mm（板材 ${dimText(s5.w)}×${dimText(s5.h)}，四邊各留 ${SHEET_MARGIN} mm）。壁板排不進板子。`);
+      warns.push(`主軸離 A1 底板頂面 ${dimText(above)} mm，B1–B3 壁板長到 ${dimText(len)} mm，超過 5 mm 板最長可用的 ${dimText(longSide)} mm（板材 ${dimText(s5.w)}×${dimText(s5.h)}，四邊各留 ${SHEET_MARGIN} mm）。壁板排不進板子。`);
     } else if (len > shortSide + 0.05) {
-      warns.push(`主軸離底板頂面 ${dimText(above)} mm，壁板長到 ${dimText(len)} mm，超過 5 mm 板短邊可用的 ${dimText(shortSide)} mm。長邊還有 ${dimText(longSide)} mm，壁板要沿著長邊排。`);
+      warns.push(`主軸離 A1 底板頂面 ${dimText(above)} mm，B1–B3 壁板長到 ${dimText(len)} mm，超過 5 mm 板短邊可用的 ${dimText(shortSide)} mm。長邊還有 ${dimText(longSide)} mm，壁板要沿著長邊排。`);
     }
   }
   return warns;
@@ -774,7 +774,7 @@ export function buildLaserSolids(M, spec) {
 
   // 底板 z=0..T，輪廓在 XY（本地 y 就是世界 Y）
   const baseT = spec.baseT;
-  add('base', [byId.base.outline, ...byId.base.holes], baseT, mat4([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]), '底板');
+  add('base', [byId.base.outline, ...byId.base.holes], baseT, mat4([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]), 'A1 底板');
 
   // 壁板：輪廓 (v→本地 x，高度→本地 y)，擠出厚度後立到四面。
   // 未旋轉時本地 x→世界 X、本地 y→世界 Z、厚度→世界 +Y，外側面在 +Y。
@@ -801,14 +801,14 @@ export function buildLaserSolids(M, spec) {
     const src = byId['dia-' + i];
     if (!src) return;
     const solid = extrude(M, [src.outline, ...src.holes], T).rotate(0, 0, 90).translate([0, 0, z - T / 2]);
-    solids.push({id: 'dia-' + i, name: '內隔板', solid});
+    solids.push({id: 'dia-' + i, name: 'B4 隔板', solid});
   });
 
   // 套框
   {
     const src = byId.collar;
     const solid = extrude(M, [src.outline, ...src.holes], T).translate([0, 0, baseT]);
-    solids.push({id: 'collar', name: '柱腳套框', solid});
+    solids.push({id: 'collar', name: 'A3 柱腳框', solid});
   }
 
   // 補強片：直角在柱面，+Y 為原型，再複製到四面
@@ -830,7 +830,7 @@ export function buildLaserSolids(M, spec) {
     for (let k = 0; k < 4; k++) {
       const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2);
       const copy = placed.transform([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-      solids.push({id: 'gus-' + k, name: '三角補強片', solid: copy});
+      solids.push({id: 'gus-' + k, name: 'A2 補強片', solid: copy});
     }
     placed.delete();
   }
@@ -841,11 +841,11 @@ export function buildLaserSolids(M, spec) {
     solids.push({id: src.id, name, yaw, solid: extrude(M, [src.outline, ...src.holes], h || T).translate([0, 0, z0])});
   };
   if (spec.params.yawType !== 'bearing') {
-    lay(byId.l2, spec.stack.zL2Bot, false, '下木板 L2', spec.params.deckT);
-    lay(byId.l1, spec.stack.zL1Bot, false, '下木板 L1', spec.params.deckT);
-    lay(byId.upper, spec.stack.zUpperBot, true, '上木板', spec.params.deckT);
+    lay(byId.l2, spec.stack.zL2Bot, false, 'C3 柱頂板', spec.params.deckT);
+    lay(byId.l1, spec.stack.zL1Bot, false, 'C2 轉盤下板', spec.params.deckT);
+    lay(byId.upper, spec.stack.zUpperBot, true, 'C1 轉盤上板', spec.params.deckT);
     const stopSrc = byId.stop;
-    solids.push({id: 'stop', name: '限位擋塊', yaw: false, solid: extrude(M, [stopSrc.outline, ...stopSrc.holes], T).translate([-PIN_R, -7, spec.stack.zL1Top])});
+    solids.push({id: 'stop', name: 'C4 限位塊', yaw: false, solid: extrude(M, [stopSrc.outline, ...stopSrc.holes], T).translate([-PIN_R, -7, spec.stack.zL1Top])});
   } else {
     const box = Manifold.cube([70, 70, 40], true);
     solids.push({id: 'bearing-box', name: '軸承盒（待確認）', yaw: false, solid: box.translate([0, 0, spec.stack.zL2Bot + 20])});
@@ -870,7 +870,7 @@ export function buildLaserSolids(M, spec) {
     const src = byId.boom;
     const neckX = GEAR_FRONT_X - (GEAR_PLATE.len + 20);
     solids.push({
-      id: 'boom', name: '尾桿', yaw: true,
+      id: 'boom', name: 'D2 尾桿', yaw: true,
       solid: extrude(M, [src.outline, ...src.holes], BOOM.thick).transform([
         -1, 0, 0, 0,
         0, 1, 0, 0,
@@ -905,8 +905,8 @@ export function gearCorrectionSvg(spec) {
   const w = g.L + 40, h = g.W + 80;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
-<title>齒輪組下板加長尾桿（教具老師修正）</title>
-<desc>教具老師修正，另存新檔。原齒輪組設計不改。這是下板：厚 5 mm（兩片各 5 mm，總厚 10 mm，上板不加長）。內框窗是切穿的，中間不再另割 Ø20。另含往後加長 80 mm 的尾桿段。孔距、孔徑、內框、寬度除板長 190 外都待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
+<title>D1 齒輪底板・加長（教具老師修正）</title>
+<desc>教具老師修正，另存新檔。原齒輪組設計不改。這是 D1：厚 5 mm（兩片各 5 mm，總厚 10 mm，上板不加長）。內框窗是切穿的，中間不再另割 Ø20。另含往後加長 80 mm、接 D2 尾桿的那一段。孔距、孔徑、內框、寬度除板長 190 外都待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
 <g fill="none" stroke="#ff0000" stroke-width="0.15">${cut}</g>
 <g fill="#0000ff" font-size="3.5" font-family="sans-serif">
 <text x="20" y="12">教具老師修正·另存新檔·原齒輪組不改·內框窗切穿，不再另割 Ø20</text>

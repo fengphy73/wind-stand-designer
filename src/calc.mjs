@@ -127,8 +127,8 @@ export const LIMITS = {
 };
 
 export const LABELS = {
-  thickness: '板厚', slotFit: '榫孔寬', tube: '方管邊長', diaphragms: '隔板片數',
-  base: '底板邊長', baseT: '底板厚度', blade: '葉片長度', gear: '齒輪組', tailLen: '尾翼長度', tailH: '尾翼高度',
+  thickness: '板厚', slotFit: '榫孔寬', tube: '方管邊長', diaphragms: 'B4 隔板片數',
+  base: 'A1 底板邊長', baseT: 'A1 底板厚度', blade: '葉片長度', gear: '齒輪組', tailLen: '尾翼長度', tailH: '尾翼高度',
   tailArm: '尾翼中心距偏航軸', density: '夾板密度', hubZ: '輪轂中心高', shaftD: '主軸六角對角',
   deckT: '轉盤木板厚', shaftAbove: '主軸離底板頂面', gearWid: '齒輪底板寬',
   gearPlateT: '齒輪底板單層厚', gearEdge: '齒輪孔距長邊', gearHoleD: '齒輪孔徑',
@@ -188,8 +188,8 @@ export function autoFit(input = {}) {
   while (byCyl > LIMITS.blade[0] && tipR(byCyl) > CYL_R - 0.05) byCyl -= 5;
   let byTop = Math.floor((CYL_H - st.zShaft - HUB_R) / 5) * 5;
   let blade = Math.max(LIMITS.blade[0], Math.min(byTip, byCyl, byTop, LIMITS.blade[1]));
-  const why = blade === byTip ? '葉尖到底板要留彎曲預留' : blade === byCyl ? '圓柱半徑 500' : '最高點 1000';
-  notes.push(`主軸高 ${st.zShaft} mm（底板頂面之上 ${st.zShaft - st.zBaseTop}）。葉尖最低要 ≥ ${tipMin} mm，所以葉長上限 ${byTip} mm。圓柱限制 ${byCyl} mm，高度限制 ${byTop} mm。採用 ${blade} mm，受「${why}」卡住。`);
+  const why = blade === byTip ? '葉尖到 A1 底板要留彎曲預留' : blade === byCyl ? '圓柱半徑 500' : '最高點 1000';
+  notes.push(`主軸高 ${st.zShaft} mm（A1 底板頂面之上 ${st.zShaft - st.zBaseTop}）。葉尖最低要 ≥ ${tipMin} mm，所以葉長上限 ${byTip} mm。圓柱限制 ${byCyl} mm，高度限制 ${byTop} mm。採用 ${blade} mm，受「${why}」卡住。`);
   const Rb = blade + HUB_R;
   return {blade, hubZ: st.zShaft, tipMin, low: st.zShaft - Rb, high: st.zShaft + Rb, marginR: CYL_R - tipR(blade), notes, why, zShaft: st.zShaft};
 }
@@ -328,17 +328,17 @@ export function compute(input = {}, opt = {}) {
   const openArea = 20 * 8 + Math.PI * 10 * 10;
   const deckNet = DECK * DECK - openArea;
   const wood = {
-    '柱壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
-    '內隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
-    '底板': cm3(p.base * p.base * baseTop) * 0.70 * rho,
-    '三角補強片': 4 * cm3((GUSSET_LEG * GUSSET_H / 2) * T) * rho,
-    '柱腳套框': cm3((COLLAR * COLLAR - (OUT + 0.4) * (OUT + 0.4)) * T) * rho,
+    'B1–B3 壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
+    'B4 隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
+    'A1 底板': cm3(p.base * p.base * baseTop) * 0.70 * rho,
+    'A2 補強片': 4 * cm3((GUSSET_LEG * GUSSET_H / 2) * T) * rho,
+    'A3 柱腳框': cm3((COLLAR * COLLAR - (OUT + 0.4) * (OUT + 0.4)) * T) * rho,
     '木工膠': GLUE_G,
   };
   if (legacy) wood['塔頂板'] = 2 * cm3((topSize * topSize - Math.PI * (TOP_HOLE / 2) ** 2) * T) * rho;
   else {
-    wood['下木板 L1'] = cm3(deckNet * p.deckT) * rho;
-    wood['下木板 L2'] = cm3((DECK * DECK - OUT * OUT) * p.deckT) * rho;
+    wood['C2 轉盤下板'] = cm3(deckNet * p.deckT) * rho;
+    wood['C3 柱頂板'] = cm3((DECK * DECK - OUT * OUT) * p.deckT) * rho;
   }
   const towerMass = Object.values(wood).reduce((a, b) => a + b, 0);
   // v1.0 的 661 g 含 250×110×5 平台。v1.1 換成 130×130×7 上木板。加長下板另計木料差。
@@ -438,7 +438,7 @@ export function compute(input = {}, opt = {}) {
   const tower25 = legacy ? round1(480 - SHAFT_25 - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
   const gap = nutGap(2);
   const l2wood = l2Clearance(p.tube, SOCKET_CHAMFER);
-  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。L2 六角孔平邊朝向方柱，對邊 ${NUT_AF.toFixed(1)} mm，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(2)} mm。`;
+  const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。C3 六角孔平邊朝向方柱，對邊 ${NUT_AF.toFixed(1)} mm，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(2)} mm。`;
 
   return {
     params: p, warnings, T, baseT: baseTop, OUT, INN, sH, zT, colTop, Lcol, wallLen, body0, body1, bodyLen,
@@ -450,7 +450,7 @@ export function compute(input = {}, opt = {}) {
     topTenon, stack: st, nutGap: gap, l2Clearance: l2wood,
     deck: {len: DECK, wid: DECK, thick: legacy ? T : p.deckT, yawFromFront: GEAR_FRONT_X, holes: 4, opening: {w: 8, h: 20}, turnDeg: TURN_DEG},
     turnNote, overhang: OVERHANG, pending: [
-      '齒輪底板寬 100、孔距前緣 15/55/95/135/175、距長邊 10、孔徑 5、下板內框 180×60（長 190 是側視量到的）',
+      'D1 齒輪底板寬 100、孔距前緣 15/55/95/135/175、距長邊 10、孔徑 5、內框 180×60（長 190 是側視量到的）',
       'KFL08 孔距 37 或 36、兩顆相距 90、軸承盒 70×70（只在軸承轉軸版）',
       'M4 沉頭錐坑要另外锪，雷切只開直孔與藍圈',
     ],

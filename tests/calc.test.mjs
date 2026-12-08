@@ -12,7 +12,7 @@ ok(round2(ref.sf[4].SF0) === 2.74 && round2(ref.sf[4].SF1) === 4.22, `4 m/s ${re
 ok(round2(ref.sf[5].SF0) === 1.75 && round2(ref.sf[5].SF1) === 2.7, `5 m/s ${ref.sf[5].SF0.toFixed(2)}／${ref.sf[5].SF1.toFixed(2)}`);
 ok(round3(ref.deflTop) === 0.057 && round3(ref.deflHub) === 0.08, `撓度頂 ${ref.deflTop.toFixed(3)}、輪轂 ${ref.deflHub.toFixed(3)}`);
 ok(Math.round(ref.EI / 1e6) === 1845 && ref.I === 307500, `EI ${ref.EI / 1e6}、I ${ref.I}`);
-ok(Math.round(ref.wood['柱壁板']) === 220 && Math.round(ref.wood['底板']) === 819, '分項重量與 calcD 零件表一致');
+ok(Math.round(ref.wood['B1–B3 壁板']) === 220 && Math.round(ref.wood['A1 底板']) === 819, '分項重量與 calcD 零件表一致');
 ok(ref.zT === 386.2 && ref.Lcol === 376.2, `對照塔頂 ${ref.zT}、柱長 ${ref.Lcol}`);
 
 const fit = autoFit({});

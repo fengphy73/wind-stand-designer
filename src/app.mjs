@@ -14,7 +14,7 @@ const app = $('#app');
 app.innerHTML = `
 <header>
   <h1>風力發電底座支架設計器 <small>v${VERSION}</small></h1>
-  <p>KidWind 2026 亞洲聯賽（台灣版 AESEA v2.4）方案 D：5 mm 夾板雷切 50×50 指接方柱、7 mm 底板、偏航轉盤與加長輪轂。預覽和 STL 用同一個網格。</p>
+  <p>KidWind 2026 亞洲聯賽（台灣版 AESEA v2.4）方案 D：5 mm 夾板雷切 50×50 指接方柱、7 mm 的 A1 底板、偏航轉盤與加長輪轂。預覽和 STL 用同一個網格。</p>
 </header>
 <main>
   <section class="panel" id="form"></section>
@@ -29,7 +29,7 @@ app.innerHTML = `
         <button id="fit" type="button">重設視角</button>
       </div>
       <div id="canvas"></div>
-      <p class="note">半透明圓柱是 Ø100 cm × 高 100 cm。木色是雷切件，綠色是加長的齒輪下板，灰藍是不加長的上板（示意）。葉片是示意。原齒輪組設計不改。</p>
+      <p class="note">半透明圓柱是 Ø100 cm × 高 100 cm。木色是雷切件，綠色是加長的 D1 齒輪底板・加長，灰藍是不加長的上板（示意）。葉片是示意。原齒輪組設計不改。</p>
     </section>
     <section class="panel card" id="view-ortho">
       <h2>正視、側視、俯視</h2>
@@ -43,7 +43,7 @@ app.innerHTML = `
       <h2>防傾倒安全係數</h2>
       <div id="sfpills" class="sf"></div>
       <div id="chart"></div>
-      <p class="note">推力係數 Ct=0.8、空氣密度 1.2 kg/m³，支撐距離取底板半邊。大於 1.5 以綠色表示。方法與 calcD.py 相同。</p>
+      <p class="note">推力係數 Ct=0.8、空氣密度 1.2 kg/m³，支撐距離取 A1 底板半邊。大於 1.5 以綠色表示。方法與 calcD.py 相同。</p>
     </section>
     <section class="panel card" id="view-explode">
       <h2>組裝順序</h2>
@@ -63,7 +63,7 @@ app.innerHTML = `
       <div id="bom"></div>
       <div class="btns">
         <button type="button" data-stl="hub">下載加長輪轂 STL（六角孔）</button>
-        <button type="button" id="gear-svg">下載加長齒輪下板 SVG（教具老師修正）</button>
+        <button type="button" id="gear-svg">下載 D1 齒輪底板・加長 SVG（教具老師修正）</button>
       </div>
     </section>
   </div>
@@ -81,9 +81,9 @@ const FIELDS = [
     ['slotFit', '榫孔寬（厚度方向）', 'mm', 0.1],
     ['density', '夾板密度', 'g/cm³', 0.01],
     ['tube', '方管邊長', 'mm', 1],
-    ['diaphragms', '隔板片數', '片', 1],
-    ['base', '底板邊長', 'mm', 1],
-    ['baseT', '底板厚度', 'mm', 0.5],
+    ['diaphragms', 'B4 隔板片數', '片', 1],
+    ['base', 'A1 底板邊長', 'mm', 1],
+    ['baseT', 'A1 底板厚度', 'mm', 0.5],
   ]],
   ['風輪與齒輪', [
     ['gear', '齒輪組', '', 0],
@@ -132,8 +132,8 @@ const actions = document.createElement('div');
 actions.innerHTML = `
   <button class="go" id="auto" type="button">自動取最大葉長（目前齒輪組）</button>
   <div class="btns">
-    <button type="button" id="base600">底板 600</button>
-    <button type="button" id="base590">底板 590（留邊）</button>
+    <button type="button" id="base600">A1 600</button>
+    <button type="button" id="base590">A1 590（留邊）</button>
     <button type="button" id="refbtn">套用 calcD 對照</button>
     <button type="button" id="reset">恢復預設</button>
   </div>
@@ -230,9 +230,9 @@ function paint2d() {
   if (env.tailOver > 0) warns.push(`尾翼最遠 ${env.tailR.toFixed(1)} mm，超出 ${env.tailOver.toFixed(1)} mm。`);
   if (env.baseOver > 0) warns.push(`底座對角 ${env.baseR.toFixed(1)} mm，超出 ${env.baseOver.toFixed(1)} mm。`);
   if (env.topOver > 0) warns.push(`最高點 ${env.topZ.toFixed(1)} mm，超出 1000 mm 達 ${env.topOver.toFixed(1)} mm。`);
-  if (cl.abovePlateAfter < 0) warns.push(`扣掉葉尖彎曲預留 40 mm 後，葉尖低於底板 ${(-cl.abovePlateAfter).toFixed(1)} mm。`);
-  if (cl.horizontal < 0) warns.push(`葉片與塔／補強的水平間隙為 ${cl.horizontal.toFixed(1)} mm（已扣後緣與彎曲）。`);
-  if (cl.rootGapAfter < 0) warns.push(`葉根後緣距齒輪底板前緣，扣預留後為 ${cl.rootGapAfter.toFixed(1)} mm。`);
+  if (cl.abovePlateAfter < 0) warns.push(`扣掉葉尖彎曲預留 40 mm 後，葉尖低於 A1 底板 ${(-cl.abovePlateAfter).toFixed(1)} mm。`);
+  if (cl.horizontal < 0) warns.push(`葉片與塔／A2 的水平間隙為 ${cl.horizontal.toFixed(1)} mm（已扣後緣與彎曲）。`);
+  if (cl.rootGapAfter < 0) warns.push(`葉根後緣距 D1 前緣，扣預留後為 ${cl.rootGapAfter.toFixed(1)} mm。`);
   const ground = env.ground100Over > 0
     ? `<div class="warn">若高度從風洞地面起算、再加 10 cm 大會轉盤：最高 ${env.ground100.toFixed(0)} mm，超出 ${env.ground100Over.toFixed(0)} mm。條文沒寫從哪裡起算。以轉盤頂面為準目前${env.topOver <= 0 ? '合格' : '不合格'}。加 5 cm 時為 ${env.ground50.toFixed(0)} mm${env.ground50Over > 0 ? '，超出 ' + env.ground50Over.toFixed(0) + ' mm' : ''}。</div>`
     : `<div class="oknote">從地面起算（轉盤 10 cm）最高 ${env.ground100.toFixed(0)} mm，仍在 1000 mm 內。</div>`;
@@ -247,11 +247,11 @@ function paint2d() {
     <div class="sf" style="margin-top:8px">${rows}</div>
     ${warns.map(w => `<div class="warn">${w}</div>`).join('') || '<div class="oknote">以轉盤頂面為準，葉尖、尾翼、底座角與最高點都在 Ø100 cm × 高 100 cm 圓柱內。</div>'}
     ${ground}
-    <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm。葉尖到底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（底板頂面到 L2 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
-    <p class="note">底板 ${state.base}×${state.base}×${state.baseT}。壁板與三角補強片仍是 ${state.thickness} mm，插進底板的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
-    <p class="note">出線孔在標了「上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠補強板也至少留 3 mm。離底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過柱腳套框。上緣沒有再抬高，離下方隔板底緣只剩 3 mm。</p>
-    <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。下板才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。尾桿厚 ${BOOM.thick} mm，底面貼在下板頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
-    <p class="note">${spec.turnNote} 上木板 130×130×${state.deckT}，M4 沉頭鎖上框（十字），對角 Ø10 讓位。齒輪組用這片板上的 4 顆 M4 鎖上，可以整組拆下，孔對下板距前緣 55／135。L1 鎖下框（對角），十字 Ø12 讓套筒。L2 的方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），榫用來定位，不用另外開槽，L1 壓在榫頂上面。限位擋塊黏在 L1，擋銷距中心 58 mm。</p>
+    <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離 A1 底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm。葉尖到 A1 底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（A1 底板頂面到 C3 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
+    <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
+    <p class="note">出線孔在標了「B2 上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠 A2 也至少留 3 mm。離 A1 底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過 A3 柱腳框。上緣沒有再抬高，離下方 B4 底緣只剩 3 mm。</p>
+    <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。D1 齒輪底板・加長才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。D2 尾桿厚 ${BOOM.thick} mm，底面貼在 D1 頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
+    <p class="note">${spec.turnNote} C1 轉盤上板 130×130×${state.deckT}，M4 沉頭鎖上框（十字），對角 Ø10 讓位。D1 齒輪底板・加長用 C1 的 4 顆 M4 鎖上，可以整組拆下，孔對離前緣 55／135。C2 轉盤下板鎖下框（對角），十字 Ø12 讓套筒。C3 柱頂板的方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），榫用來定位，不用另外開槽，C2 壓在榫頂上面。C4 限位塊黏在 C2，擋銷距中心 58 mm。</p>
     <p class="note">${state.yawType === 'bearing' ? '目前是軸承轉軸版，只是概念：兩顆 KFL08 相距約 90，夾 Ø8 鋼軸，裝在 70×70 盒裡。孔距 37 或 36 都待確認，沒有正式雷切檔。' : '目前是 3 寸轉盤版。'} 待確認：${spec.pending.join('；')}。</p>
     <p class="note">塔重 <b data-k="tower">${Math.round(spec.towerMass)}</b> g，整機 <b data-k="total">${Math.round(spec.totalMass)}</b> g（密度 ${state.density} g/cm³，上半部沿用 ${Math.round(spec.upper)} g）。4 m/s 塔頂撓度 <b data-k="defl">${spec.deflTop.toFixed(3)}</b> mm。葉尖離底板 ${cl.abovePlate.toFixed(0)} mm，扣彎曲預留後 ${cl.abovePlateAfter.toFixed(0)} mm。葉根後緣距齒輪前緣 ${cl.rootGap.toFixed(1)} mm。</p>
     <table class="compare"><thead><tr><th></th><th>目前</th><th>calcD.json 原假設（隔板 4、葉長 380、輪轂 480、塔頂 80）</th></tr></thead><tbody>
@@ -279,11 +279,11 @@ function paint2d() {
   const byThick = Object.fromEntries(sheets.groups.map(g => [g.thick, g]));
   $('#laser-title').textContent = `雷切排版（7 mm ${byThick[7].w}×${byThick[7].h} mm 共 ${byThick[7].count} 張、5 mm ${byThick[5].w}×${byThick[5].h} mm 共 ${byThick[5].count} 張）`;
   const role = {
-    7: '底板、上木板、下木板 L1、下木板 L2',
-    5: '壁板、內隔板與備品、三角補強片、柱腳套框、尾桿、齒輪下板加長、尾桿導槽條、限位擋塊',
+    7: 'A1 底板、C1 轉盤上板、C2 轉盤下板、C3 柱頂板',
+    5: 'B1 壁板・有槽、B2 壁板・出線、B3 壁板・平、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條、C4 限位塊',
   };
   const s7 = byThick[7], s5 = byThick[5];
-  $('#laser-note').textContent = `紅線切割、藍線與藍字雕刻。檔案以 mm 為單位，請照實際尺寸匯入，不要另外縮放。預覽為了塞進畫面才縮小，下載檔不會縮。7 mm 零件（底板、上木板、下木板 L1、L2）用 ${s7.w}×${s7.h} 板；5 mm 零件（壁板、內隔板與備品、三角補強片、柱腳套框、尾桿、齒輪下板加長、尾桿導槽條、限位擋塊）用 ${s5.w}×${s5.h} 板。板邊留 ${SHEET_MARGIN} mm，零件間距 ${SHEET_GAP} mm。正方形底板最大 ${Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN} mm。壁板比短邊長時要沿著長邊排，比長邊還長就排不進去。零件太大、底板邊長或主軸高度超過時，上面和這裡都會出現提示。`;
+  $('#laser-note').textContent = `紅線切割、藍線與藍字雕刻。檔案以 mm 為單位，請照實際尺寸匯入，不要另外縮放。預覽為了塞進畫面才縮小，下載檔不會縮。7 mm 零件（A1 底板、C1 轉盤上板、C2 轉盤下板、C3 柱頂板）用 ${s7.w}×${s7.h} 板；5 mm 零件（B1–B3 壁板、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條、C4 限位塊）用 ${s5.w}×${s5.h} 板。板邊留 ${SHEET_MARGIN} mm，零件間距 ${SHEET_GAP} mm。正方形 A1 最大 ${Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN} mm。壁板比短邊長時要沿著長邊排，比長邊還長就排不進去。零件太大、A1 邊長或主軸高度超過時，上面和這裡都會出現提示。`;
   const fitHtml = (sheets.fitWarnings || []).map(w => `<div class="warn">${w}</div>`).join('');
   $('#laser').innerHTML = fitHtml + sheets.groups.map(g => {
     const bad = g.overflow.length || g.count > 1;
@@ -303,10 +303,10 @@ function paint2d() {
 
   const woodRows = Object.entries(spec.wood).map(([k, v]) => `<tr><td>${k}</td><td>${Math.round(v)}</td><td>夾板估算</td></tr>`).join('');
   $('#bom').innerHTML = `<table><thead><tr><th>項目</th><th>估重 g</th><th>說明</th></tr></thead><tbody>${woodRows}
-    <tr><td>上半部（齒輪、葉片、尾、轉盤下板）</td><td>${spec.upper}</td><td>沿用方案 D，不隨葉長增減</td></tr>
+    <tr><td>上半部（齒輪、葉片、尾、C2）</td><td>${spec.upper}</td><td>沿用方案 D，不隨葉長增減</td></tr>
     <tr><td>合計</td><td>${Math.round(spec.totalMass)}</td><td>4 m/s 安全係數 ${sf4.toFixed(2)}</td></tr>
     </tbody></table>
-    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：底板 ${state.base}×${state.base}×${state.baseT}、上木板、L1、L2，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：壁板 4、隔板 ${state.diaphragms}＋備品、補強 4、套框、尾桿 30×5×350、限位擋塊、齒輪下板（5 mm，加長到 270）、導槽條 2。另檔：齒輪下板加長（教具老師修正；內框窗已切穿，不再另割 Ø20；寬度、孔位、內框待確認）。上板不加長，原齒輪組設計不改。壁板頂端的榫插進 L2 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。擋銷用 M4 螺栓。</p>`;
+    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×350、C4、D1（5 mm，加長到 270）、D3 兩條。另檔：D1 齒輪底板・加長（教具老師修正；內框窗已切穿，不再另割 Ø20；寬度、孔位、內框待確認）。上板不加長，原齒輪組設計不改。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。擋銷用 M4 螺栓。</p>`;
 }
 
 function clearGroup(g) {

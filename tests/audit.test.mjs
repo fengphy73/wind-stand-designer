@@ -6,9 +6,10 @@ import {
   NUT_AF, GUSSET_H, l2Clearance,
 } from '../src/calc.mjs';
 import {
-  laserParts, laserSvgs, layoutSheets, sheetBounds, wallHoles, buildLaserSolids,
+  laserParts, laserSvgs, gearCorrectionSvg, layoutSheets, sheetBounds, wallHoles, buildLaserSolids,
   SHEET_MARGIN, SHEET_GAP, fitWarnings,
 } from '../src/make.mjs';
+import {STEPS, frontView, sideView, explodeView, wireZoneSvg, l2ZoneSvg} from '../src/draw.mjs';
 
 let fail = 0;
 const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fail++; };
@@ -148,7 +149,7 @@ ok(Math.abs(boomH[0].x - 20) < 0.05 && Math.abs(boomH[1].x - 50) < 0.05 && Math.
 const boomEdge = Math.min(...boomH.map(c => edgeClear([c.x, c.y], c.r, byId.boom.outline)));
 ok(boomEdge > 3, `尾桿孔離邊緣最近 ${boomEdge.toFixed(2)} mm`);
 const boomLabels = byId.boom.eng.map(e => e.text);
-ok(boomLabels.includes('接下板') && boomLabels.includes('接尾翼'), `尾桿刻字 ${boomLabels.join('、')}`);
+ok(boomLabels.some(t => t.includes('接下板')) && boomLabels.some(t => t.includes('接尾翼')), `尾桿刻字 ${boomLabels.join('、')}`);
 
 const neck = GEAR_PLATE.len + 20;
 const neckX = GEAR_FRONT_X - neck;
@@ -406,6 +407,23 @@ for (const s of solids) s.solid.delete();
 for (const f of ['src/app.mjs', 'src/make.mjs', 'src/calc.mjs', 'src/draw.mjs', 'README.md', 'index.html']) {
   ok(!readFileSync(new URL('../' + f, import.meta.url), 'utf8').includes('執行長'), `${f} 沒有不該出現的稱呼`);
 }
+const banned = ['上木板', '下木板 L1', '下木板 L2', '三角補強片', '柱腳套框', '內隔板', '限位擋塊', '齒輪下板加長', '尾桿導槽條'];
+const visible = [];
+for (const part of parts) {
+  visible.push(part.name, part.short || '');
+  for (const e of part.eng || []) {
+    if (e.text) visible.push(e.text);
+    if (e.label) visible.push(e.label);
+  }
+}
+for (const sh of laserSvgs(spec).groups.flatMap(g => g.sheets)) visible.push(sh.svg);
+visible.push(gearCorrectionSvg(spec), ...STEPS, frontView(spec), sideView(spec, 0), explodeView(spec), wireZoneSvg(spec), l2ZoneSvg(spec));
+visible.push(...Object.keys(spec.wood), ...fitWarnings(spec), ...fitWarnings(tooBig), ...fitWarnings(tooHigh));
+const hit = banned.filter(name => visible.some(s => String(s).includes(name)));
+ok(hit.length === 0, `使用者看得到的文字還有舊名稱：${hit.join('、') || '沒有'}`);
+const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').split('## 更新紀錄')[0];
+const readmeHit = banned.filter(name => readme.includes(name));
+ok(readmeHit.length === 0, `說明正文還有舊名稱：${readmeHit.join('、') || '沒有'}`);
 
 const g5 = lay.groups.find(g => g.thick === 5);
 const g7 = lay.groups.find(g => g.thick === 7);
