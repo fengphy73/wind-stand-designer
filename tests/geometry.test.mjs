@@ -3,7 +3,7 @@ import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM} from '../src/calc.mjs';
 import {laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, limitAngle, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
-import {frontView, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
+import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
 
 let fail = 0;
 const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fail++; };
@@ -19,11 +19,11 @@ ok(g5.sheets.some(s => s.items.some(i => i.part.id === 'gear-lower')), '加長�
 const gus = g5.sheets.flatMap(s => s.items).find(i => i.part.id === 'gus-0').part;
 ok(Math.abs(gus.h - (115 + 7)) < 0.2 || Math.abs(gus.w - (115 + 7)) < 0.2, `補強片含 7 mm 底板榫，外框 ${gus.w.toFixed(1)}×${gus.h.toFixed(1)}`);
 const names = g5.sheets.flatMap(s => s.items.map(i => i.part.name));
-ok(names.filter(n => n.startsWith('壁板')).length === 4, '壁板 4 片');
-ok(names.filter(n => n === '內隔板').length === 2, '隔板 2 片（另有備品）');
-ok(names.filter(n => n === '三角補強片').length === 4, '補強片 4 片');
+ok(names.filter(n => n.includes('壁板')).length === 4, '壁板 4 片');
+ok(names.filter(n => n === 'B4 隔板').length === 2, 'B4 隔板 2 片（另有備品）');
+ok(names.filter(n => n === 'A2 補強片').length === 4, 'A2 補強片 4 片');
 const up = g7.sheets.flatMap(s => s.items).find(i => i.part.id === 'upper').part;
-ok(Math.abs(up.w - 130) < 0.1 && Math.abs(up.h - 130) < 0.1 && up.holes.length >= 12, `上木板 ${up.w.toFixed(0)}，孔 ${up.holes.length}`);
+ok(Math.abs(up.w - 130) < 0.1 && Math.abs(up.h - 130) < 0.1 && up.holes.length >= 12, `C1 ${up.w.toFixed(0)}，孔 ${up.holes.length}`);
 function pairGap(a, b) {
   const xGap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
   const yGap = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1);
@@ -94,7 +94,9 @@ for (const [name, svgText] of [['正視', frontView(spec)], ['側視', sideView(
   ok(svgText.includes('<svg') && /[\u4e00-\u9fff]/.test(svgText), name + ' 有圖也有中文');
 }
 const zone = wireZoneSvg(spec);
-ok(zone.includes('出線孔') && zone.includes('補強板') && zone.includes('套框') && zone.includes('mm') && !/scale\s*\(/i.test(zone) && !zone.includes('transform="matrix') && !zone.includes('執行長'), '出線孔放大圖用 mm，沒有另做縮放');
+ok(zone.includes('出線孔') && zone.includes('A2') && zone.includes('A3') && zone.includes('mm') && !/scale\s*\(/i.test(zone) && !zone.includes('transform="matrix') && !zone.includes('執行長'), '出線孔放大圖用 mm，沒有另做縮放');
+const l2zone = l2ZoneSvg(spec);
+ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm') && !/scale\s*\(/i.test(l2zone) && !l2zone.includes('transform="matrix') && !l2zone.includes('執行長'), 'L2 放大圖用 mm，沒有另做縮放');
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 ok(html.includes('href="style.css"') && html.includes('src="app.js"') && !html.includes('src="/') && !html.includes('href="/'), '頁面資源用相對路徑');

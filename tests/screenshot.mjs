@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {mkdir, copyFile} from 'node:fs/promises';
 import puppeteer from 'puppeteer-core';
 import {compute} from '../src/calc.mjs';
-import {wireZoneSvg} from '../src/draw.mjs';
+import {l2ZoneSvg, wireZoneSvg} from '../src/draw.mjs';
 
 const port = 8765;
 const root = new URL('../docs/', import.meta.url);
@@ -35,8 +35,8 @@ try {
   const laserTitle = await page.$eval('#laser-title', el => el.textContent);
   const heading = await page.$eval('header h1', el => el.textContent);
   await (await page.$('header')).screenshot({path: `${outDir}/00-header.png`});
-  ok(heading.includes('v1.2.1'), '頁首版本 ' + heading);
-  ok(text.includes('出線孔') && text.includes('套框') && text.includes('7.2') && text.includes('10.25'), '摘要寫出出線孔與六角孔');
+  ok(heading.includes('v1.2.2'), '頁首版本 ' + heading);
+  ok(text.includes('出線孔') && text.includes('A3') && text.includes('對邊 7.6') && text.includes('10.05'), '摘要寫出出線孔與六角孔');
   ok(!text.includes('執行長') && !laserTitle.includes('執行長'), '頁面沒有不該出現的稱呼');
   ok(laserTitle.includes('7 mm 900×450 mm 共 1 張') && laserTitle.includes('5 mm 600×450 mm 共 1 張'), '排版標題 ' + laserTitle);
   ok(!text.includes('壁板長到'), '預設主軸高度沒有超出提示');
@@ -84,7 +84,17 @@ try {
   await zonePage.setContent(`<!doctype html><style>body{margin:16px;background:#fff}svg{width:${Math.round(zw * scale)}px;height:${Math.round(zh * scale)}px;display:block}</style>${zoneSvg.replace(/^<\?xml[^>]*>\s*/, '')}`, {waitUntil: 'load'});
   await zonePage.screenshot({path: `${outDir}/wire-zone.png`});
   await zonePage.close();
-  ok(zoneSvg.includes('出線孔') && zoneSvg.includes('補強板') && zoneSvg.includes('套框'), '出線孔放大圖');
+  ok(zoneSvg.includes('出線孔') && zoneSvg.includes('A2') && zoneSvg.includes('A3'), '出線孔放大圖');
+  const l2Svg = l2ZoneSvg(compute({}));
+  const lw = Number(l2Svg.match(/width="([\d.]+)mm"/)[1]);
+  const lh = Number(l2Svg.match(/height="([\d.]+)mm"/)[1]);
+  const l2Page = await browser.newPage();
+  const l2Scale = 8;
+  await l2Page.setViewport({width: Math.ceil(lw * l2Scale) + 36, height: Math.ceil(lh * l2Scale) + 36, deviceScaleFactor: 2});
+  await l2Page.setContent(`<!doctype html><style>body{margin:16px;background:#fff}svg{width:${Math.round(lw * l2Scale)}px;height:${Math.round(lh * l2Scale)}px;display:block}</style>${l2Svg.replace(/^<\?xml[^>]*>\s*/, '')}`, {waitUntil: 'load'});
+  await l2Page.screenshot({path: `${outDir}/l2-zone.png`});
+  await l2Page.close();
+  ok(l2Svg.includes('對邊') && l2Svg.includes('對角') && l2Svg.includes('八角方孔'), 'L2 六角孔放大圖');
   await page.evaluate(() => window.__wsd.pose(60));
   await new Promise(r => setTimeout(r, 200));
   await (await page.$('#fig-top')).screenshot({path: `${outDir}/07-yaw.png`});
@@ -99,9 +109,9 @@ try {
   ok(laserWarn.includes('超出') && laserWarn.includes('底板') && laserWarn.includes('900×450'), '底板 500 會寫出超出 7 mm 板');
   await (await page.$('#view-laser')).screenshot({path: `${outDir}/09-base-over.png`});
   await page.evaluate(() => window.__wsd.set({base: 440, blade: 415, shaftAbove: 600}));
-  await page.waitForFunction(() => document.querySelector('#summary')?.innerText.includes('主軸離底板頂面'), {timeout: 20000});
+  await page.waitForFunction(() => document.querySelector('#summary')?.innerText.includes('主軸離 A1 底板頂面'), {timeout: 20000});
   const shaftWarn = await page.$eval('#summary', el => el.innerText);
-  ok(shaftWarn.includes('主軸離底板頂面') && shaftWarn.includes('壁板長到'), '主軸過高會提示壁板長度');
+  ok(shaftWarn.includes('主軸離 A1 底板頂面') && shaftWarn.includes('壁板長到'), '主軸過高會提示壁板長度');
   await (await page.$('#summary')).screenshot({path: `${outDir}/10-shaft-over.png`});
   const canvas = await page.$('#canvas canvas');
   const blank = await canvas.evaluate(c => {

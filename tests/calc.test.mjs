@@ -12,7 +12,7 @@ ok(round2(ref.sf[4].SF0) === 2.74 && round2(ref.sf[4].SF1) === 4.22, `4 m/s ${re
 ok(round2(ref.sf[5].SF0) === 1.75 && round2(ref.sf[5].SF1) === 2.7, `5 m/s ${ref.sf[5].SF0.toFixed(2)}／${ref.sf[5].SF1.toFixed(2)}`);
 ok(round3(ref.deflTop) === 0.057 && round3(ref.deflHub) === 0.08, `撓度頂 ${ref.deflTop.toFixed(3)}、輪轂 ${ref.deflHub.toFixed(3)}`);
 ok(Math.round(ref.EI / 1e6) === 1845 && ref.I === 307500, `EI ${ref.EI / 1e6}、I ${ref.I}`);
-ok(Math.round(ref.wood['柱壁板']) === 220 && Math.round(ref.wood['底板']) === 819, '分項重量與 calcD 零件表一致');
+ok(Math.round(ref.wood['B1–B3 壁板']) === 220 && Math.round(ref.wood['A1 底板']) === 819, '分項重量與 calcD 零件表一致');
 ok(ref.zT === 386.2 && ref.Lcol === 376.2, `對照塔頂 ${ref.zT}、柱長 ${ref.Lcol}`);
 
 const fit = autoFit({});
@@ -38,8 +38,8 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.1', '版本 ' + VERSION);
-ok(d.l2Clearance.gapFlat.toFixed(2) === '10.25' && d.turnNote.includes('7.2') && d.turnNote.includes('10.25'), `六角孔旁木料 ${d.l2Clearance.gapFlat.toFixed(3)}；${d.turnNote}`);
+ok(VERSION === '1.2.2', '版本 ' + VERSION);
+ok(d.l2Clearance.gapFlat.toFixed(2) === '10.05' && d.turnNote.includes('7.6') && d.turnNote.includes('10.05'), `六角孔旁木料 ${d.l2Clearance.gapFlat.toFixed(3)}；${d.turnNote}`);
 ok(GEAR_LAYERS === 2 && d.params.gearPlateT === 5 && d.stack.gearTotal === 10, `齒輪底板 ${d.stack.gearLayers} 片 × ${d.stack.gearEach} mm，總厚 ${d.stack.gearTotal}`);
 ok(!d.pending.join('').includes('單層厚') && !d.pending.join('').includes('厚 5') && d.pending.join('').includes('寬 100') && d.pending.join('').includes('內框'), '厚度已不是待確認，寬度與內框仍是');
 ok(d.deck.len === 130 && d.deck.thick === 7, `轉盤木板 ${d.deck.len}×${d.deck.thick}`);
