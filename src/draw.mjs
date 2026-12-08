@@ -1,7 +1,7 @@
 // 正視、側視、俯視、偏航掃掠、安全係數圖、爆炸圖。純 SVG，參數一變就重畫。
 import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
-  HUB_R, OVERHANG, ROTOR_X, TURN, YAW_LIMIT,
+  HUB_R, OVERHANG, ROTOR_X, TURN, BOLT_PLATFORM, BOLT_LOWER, WOOD_LEN, FRAME_STEEL, WOOD_HEAD,
 } from './calc.mjs';
 import {baseFeatures, gussetPoly, laserParts, wallOutline} from './make.mjs';
 
@@ -17,12 +17,11 @@ export const STEPS = [
   'B1、B2、B3 壁板對齊「上」字，B2 壁板・出線那片朝順風。四片指接咬合，B1 的槽兩兩相對，塗木工膠後夾緊，約一天。',
   '上下 B4 隔板從端部推入槽內（中孔 Ø20 對齊），中間保持中空。穿線先從上往下穿過。',
   '柱腳榫插入 A1 底板，套上 A3 柱腳框，四片 A2 補強片榫入 A1 底板，全部塗膠。A2 底角已讓出 A3，兩件不會疊在一起。出線孔開在中線旁邊，下緣高過 A3，導線從這個口拉出。',
-  'C3 柱頂板套上柱頂榫，十字方向放入四顆 M4 螺帽，再蓋上 C2 轉盤下板對齊膠合。',
+  'C3 柱頂板套上壁板頂端的榫。四片壁板頂端各留一條榫，寬 20 mm、長度等於 C3 的板厚，插進 C3 中間的方孔來定位，不用另外開槽。對角放入四顆 M4 螺帽，平邊朝向方柱，再蓋上 C2 轉盤下板對齊膠合。C2 壓在榫頂上面。',
   '3 寸轉盤相對方柱轉 45°，讓四個安裝孔落在十字方向，夾在 C1 轉盤上板與 C2 轉盤下板之間。',
-  '方管頂端套進 C3 柱頂板。四片壁板頂端各留一條榫，寬 20 mm、長度等於 C3 的板厚，插進 C3 中間的方孔來定位，不用另外開槽。C2 壓在榫頂上面。下框螺帽放進 C3 六角孔，平邊朝向方柱。',
-  'C2 用 M4 盤頭由上往下鎖轉盤下框（對角四孔）。十字方向的 Ø12 是讓套筒從下面伸進去。',
-  'C1 用 M4 沉頭鎖轉盤上框（十字四孔）。對角 Ø10 是讓位。C4 限位塊黏在 C2 頂面，擋銷鎖在 C1、距中心 58 mm。',
-  'D1 齒輪底板・加長用 C1 的 4 顆 M4 鎖上，可以整組拆下。兩片齒輪底板各 5 mm。D1 才往尾端加長 80 mm（全長 270，後段寬 50），上板不加長。D2 尾桿厚 5 mm，底面貼在 D1 頂面。刻了「接下板」的那一端對準 D1 兩孔（孔距 30 mm），另一端刻「接尾翼」。孔對離前緣 55 與 135 的兩排（距長邊 10）。內框窗是切穿的，不再另割 Ø20。',
+  `C2 用 4 顆盤頭 M4×${BOLT_LOWER} 由上往下鎖轉盤下框（對角四孔），螺帽放在 C3 的六角槽。轉機頭從 C1 的對角 Ø10 孔對準。C2 十字方向不再開孔。`,
+  `轉盤上框由下往上，用 4 顆 3.5×${WOOD_LEN} 木螺絲鎖進 C1 十字方向的 Ø3 導孔，不沉頭。上框鋼板先按 ${FRAME_STEEL} mm 估計。偏航可以轉滿一圈。上框鋼板厚度和上下框空隙都是估計值，拿到轉盤後請量：木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。`,
+  `D1 齒輪底板・加長用 4 顆盤頭 M4×${BOLT_PLATFORM} 從上往下鎖在 C1，螺帽在 C1 底下，可以整組拆下。鎖的是 C1 上離前緣 55 與 135 的兩排孔（距長邊 10）。兩片齒輪底板各 5 mm。D1 才往尾端加長 80 mm（全長 270，後段寬 50），上板不加長。D2 尾桿厚 5 mm，底面貼在 D1 頂面。刻了「接下板」的那一端對準 D1 兩孔（孔距 30 mm），另一端刻「接尾翼」。內框窗是切穿的，不再另割 Ø20。`,
   '加長輪轂套上主軸（孔徑請依實測），三片葉片鎖在輪轂圓盤上。導線從 B2 出線孔拉出，標明正負極。',
 ];
 
@@ -194,18 +193,7 @@ export function topView(spec, yaw = 0) {
   const rot = (x, y) => [x * Math.cos(yr) - y * Math.sin(yr), x * Math.sin(yr) + y * Math.cos(yr)];
   const radiusBad = spec.env.tipOver > 0 || spec.env.tailOver > 0 || spec.env.baseOver > 0;
   d.circ(0, 0, CYL_R, `fill="${radiusBad ? bad : okc}" fill-opacity="0.05" stroke="${radiusBad ? bad : okc}" stroke-width="2" stroke-dasharray="8 5"`);
-  // 允許偏航扇形（尾翼那側，以對風為 0）
-  // 允許範圍：對風（+X，畫面右側）左右各 170°。紅弧是順風側轉不過去的約 20°。
-  const a0 = -YAW_LIMIT * Math.PI / 180, a1 = YAW_LIMIT * Math.PI / 180;
-  const arc = [[0, 0]];
-  for (let i = 0; i <= 64; i++) {
-    const a = a0 + (a1 - a0) * i / 64;
-    arc.push([Math.cos(a) * (CYL_R - 8), Math.sin(a) * (CYL_R - 8)]);
-  }
-  d.poly(arc, 'fill="#1b7f4a" fill-opacity="0.08" stroke="#1b7f4a" stroke-width="1.5"');
-  d.text(CYL_R - 180, 36, `可偏航 ±${YAW_LIMIT}°`, 16, 'fill="#1b7f4a"');
-  const gap0 = YAW_LIMIT * Math.PI / 180, gap1 = (360 - YAW_LIMIT) * Math.PI / 180;
-  d.raw(`<path d="M${proj(Math.cos(gap0) * CYL_R, Math.sin(gap0) * CYL_R).join(' ')} A${CYL_R} ${CYL_R} 0 0 0 ${proj(Math.cos(gap1) * CYL_R, Math.sin(gap1) * CYL_R).join(' ')}" fill="${bad}" fill-opacity="0.18" stroke="${bad}" stroke-width="3"/>`);
+  d.text(CYL_R - 220, 36, '偏航可整圈轉動', 16, 'fill="#1b7f4a"');
 
   // 底板（不轉）。外框、圓角窗和雷切、3D 同一條折線。
   const baseFeat = baseFeatures(spec);
@@ -308,8 +296,9 @@ export function explodeView(spec) {
     d.poly([[-spec.INN / 2, z0], [spec.INN / 2, z0], [spec.INN / 2, z0 + 8], [-spec.INN / 2, z0 + 8]], 'fill="#8d6a3f" stroke="#4a3420"');
     d.poly([[-spec.INN / 2, z0 + 28], [spec.INN / 2, z0 + 28], [spec.INN / 2, z0 + 36], [-spec.INN / 2, z0 + 36]], 'fill="#8d6a3f" stroke="#4a3420"');
   }, 'B4 上下隔板（中間中空）');
+  add(p.deckT, (d, z0) => d.poly([[-65, z0], [65, z0], [65, z0 + p.deckT], [-65, z0 + p.deckT]], 'fill="#d7b98a" stroke="#6a4b2b"'), 'C3 柱頂板');
   add(spec.T, (d, z0) => d.poly([[-90, z0], [100, z0], [100, z0 + spec.T], [-90, z0 + spec.T]], 'fill="#b9926a" stroke="#6a4b2b"'), 'C2 轉盤下板');
-  add(TURN.thick, (d, z0) => d.poly([[-36, z0], [36, z0], [36, z0 + TURN.thick], [-36, z0 + TURN.thick]], 'fill="#c5ccd3" stroke="#5c6b78"'), '5 轉盤（轉 45°，夾在兩層中間）');
+  add(TURN.thick, (d, z0) => d.poly([[-36, z0], [36, z0], [36, z0 + TURN.thick], [-36, z0 + TURN.thick]], 'fill="#c5ccd3" stroke="#5c6b78"'), '轉盤（轉 45°，夾在兩層中間）');
   add(spec.T + 14, (d, z0) => {
     d.poly([[-90, z0], [100, z0], [100, z0 + spec.T], [-90, z0 + spec.T]], 'fill="#c4a574" stroke="#6a4b2b"');
     d.poly([[-90, z0 + spec.T], [100, z0 + spec.T], [100, z0 + spec.T + 10], [-90, z0 + spec.T + 10]], 'fill="#8aa0b2" stroke="#3e5160"');

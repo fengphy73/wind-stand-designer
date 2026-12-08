@@ -54,8 +54,8 @@ const expect7 = ['A1 底板', 'C1 轉盤上板', 'C2 轉盤下板', 'C3 柱頂�
 const names7 = svg.groups.find(g => g.thick === 7).sheets[0].partNames;
 ok(names7.length === 4 && expect7.every(k => names7.some(n => n.includes(k))), `7 mm：${names7.join('、')}`);
 const names5 = svg.groups.find(g => g.thick === 5).sheets[0].partNames;
-const expect5 = ['B1 壁板', 'B2 壁板', 'B3 壁板', 'B4 隔板', '備品', 'A2 補強片', 'A3 柱腳框', 'D2 尾桿', 'D1 齒輪底板', 'D3 尾桿導條', 'C4 限位塊'];
-ok(names5.length === 17 && expect5.every(k => names5.some(n => n.includes(k))), `5 mm ${names5.length} 件：${names5.join('、')}`);
+const expect5 = ['B1 壁板', 'B2 壁板', 'B3 壁板', 'B4 隔板', '備品', 'A2 補強片', 'A3 柱腳框', 'D2 尾桿', 'D1 齒輪底板', 'D3 尾桿導條'];
+ok(names5.length === 16 && expect5.every(k => names5.some(n => n.includes(k))) && !names5.some(n => n.includes('C4')), `5 mm ${names5.length} 件：${names5.join('、')}`);
 
 const big = laserSvgs(compute({base: 500}));
 const big7 = big.groups.find(g => g.thick === 7);

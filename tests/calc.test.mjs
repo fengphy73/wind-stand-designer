@@ -25,7 +25,7 @@ ok(d.diaZ[0] < 60 && d.diaZ[1] > d.colTop - 30, '兩片隔板在方管上下兩�
 ok(d.diaZ[1] - d.diaZ[0] > 200, '兩片之間是空的');
 ok(d.env.tipR < 500 && d.env.tipR > 470, `預設葉尖半徑 ${d.env.tipR.toFixed(2)}`);
 ok(Math.abs(d.clearance.abovePlate - 50) < 1, `葉尖到底板頂面 ${d.clearance.abovePlate.toFixed(1)} mm`);
-ok(Math.abs(d.stack.towerAbove - 387.2) < 0.2 && Math.abs(d.stack.approx397 - 397.2) < 0.2, `塔身精算 ${d.stack.towerAbove}，不含齒輪板厚約 ${d.stack.approx397}`);
+ok(Math.abs(d.stack.towerAbove - 397.2) < 0.2 && Math.abs(d.stack.approx397 - 407.2) < 0.2, `塔身精算 ${d.stack.towerAbove}，不含齒輪板厚約 ${d.stack.approx397}`);
 ok(d.env.topZ <= 1000 && d.env.tailR <= 500 && d.env.baseR <= 500, '預設包絡在圓柱內（轉盤頂面）');
 ok(d.sf[4].SF0 < 1.5 && d.sf[4].SF1 > 1.5, `預設 4 m/s 安全係數 ${d.sf[4].SF0.toFixed(2)} 低於 1.5，加 1 kg 為 ${d.sf[4].SF1.toFixed(2)}`);
 ok(d.clearance.abovePlateAfter > 0, `扣彎曲預留後葉尖仍高於底板 ${d.clearance.abovePlateAfter.toFixed(1)} mm`);
@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.3', '版本 ' + VERSION);
+ok(VERSION === '1.2.4', '版本 ' + VERSION);
 ok(d.l2Clearance.gapFlat.toFixed(2) === '10.05' && d.turnNote.includes('7.6') && d.turnNote.includes('10.05'), `六角孔旁木料 ${d.l2Clearance.gapFlat.toFixed(3)}；${d.turnNote}`);
 ok(GEAR_LAYERS === 2 && d.params.gearPlateT === 5 && d.stack.gearTotal === 10, `齒輪底板 ${d.stack.gearLayers} 片 × ${d.stack.gearEach} mm，總厚 ${d.stack.gearTotal}`);
 ok(!d.pending.join('').includes('單層厚') && !d.pending.join('').includes('厚 5') && d.pending.join('').includes('寬 100') && d.pending.join('').includes('內框'), '厚度已不是待確認，寬度與內框仍是');
@@ -53,8 +53,8 @@ ok(d.env.radiusOk && d.env.topOk && d.env.baseR < 500, `仍在圓柱內：葉尖
 const baseCm2 = baseNetAreaMm2(d.params.base, d.params.slotFit) / 100;
 ok(Math.abs(baseCm2 - 1044) < 1, `A1 實際板面積 ${baseCm2.toFixed(1)} cm²`);
 ok(Math.abs(d.wood['A1 底板'] - baseCm2 * d.baseT / 10 * d.params.density) < 0.1, `A1 底板重 ${d.wood['A1 底板'].toFixed(1)} g`);
-ok(Math.abs(d.totalMass - 1627) < 2, `整機 ${d.totalMass.toFixed(1)} g`);
-ok(Math.abs(d.sf[4].SF0 - 1.418) < 0.01 && Math.abs(d.sf[4].SF1 - 2.289) < 0.01, `4 m/s ${d.sf[4].SF0.toFixed(3)}，加 1 kg ${d.sf[4].SF1.toFixed(3)}`);
+ok(Math.abs(d.totalMass - 1633.2) < 1, `整機 ${d.totalMass.toFixed(1)} g`);
+ok(Math.abs(d.sf[4].SF0 - 1.423) < 0.005 && Math.abs(d.sf[4].SF1 - 2.294) < 0.005, `4 m/s ${d.sf[4].SF0.toFixed(3)}，加 1 kg ${d.sf[4].SF1.toFixed(3)}`);
 const b500 = compute({base: 500});
 ok(b500.totalMass > d.totalMass && b500.sf[4].SF0 > d.sf[4].SF0, `底板 500：4 m/s ${b500.sf[4].SF0.toFixed(3)}、5 m/s ${b500.sf[5].SF0.toFixed(3)}，整機 ${Math.round(b500.totalMass)} g`);
 const g30 = compute({gear: '30'});

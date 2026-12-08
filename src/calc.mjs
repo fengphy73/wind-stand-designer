@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.3 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.4 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -10,9 +10,8 @@ export const ROTOR_X = OVERHANG;         // 轉動面 x
 export const GEAR_FRONT_X = 102.5;       // 齒輪底板前緣（迎風）
 export const ROTOR_AHEAD = 75;           // 轉動面在底板前緣前方
 export const HUB_LEN = 75;               // 加長輪轂（前緣到後端面）
-export const SHAFT_STICKOUT = 37.5;
-export const SHAFT_25 = 80;
-export const SHAFT_30 = 85;
+export const SHAFT_25 = 70;             // 主軸中心在齒輪上板頂面往上
+export const SHAFT_30 = 75;
 export const TURN = {size: 71, thick: 8.8, bore: 35.5, holeD: 4.1, boltR: 41};
 // 齒輪底板：PDF 側視以 50 mm 框當比例尺，板長 189.4 mm，取 190。
 // 厚度已實測：兩片各 5 mm，總厚 10 mm。下板才往尾端加長，上板不加長。
@@ -20,10 +19,6 @@ export const TURN = {size: 71, thick: 8.8, bore: 35.5, holeD: 4.1, boltR: 41};
 export const GEAR_LAYERS = 2;
 export const GEAR_PLATE = {len: 190, wid: 100, thick: 5};
 // 兩排各 6 孔，對準 PDF 上框 1（兩處）、框 2、框 3、發電機兩處。y=±38 離板邊 12 mm。
-export const GEAR_HOLE_X = [14, 44, 82, 122, 158, 178];
-export const GEAR_HOLE_Y = 38;
-// 中間大開口，中心在偏航軸。24×32 避開左右孔與方柱榫。
-export const GEAR_OPENING = {w: 24, h: 32};
 // 轉盤維持 45°：全長板不會破邊，但 0° 的對角螺帽會貼到方柱角。
 export const TURN_DEG = 45;
 export const GEAR_OD_80 = 82;            // 80 齒外徑，半徑 41，齒頂 = 輪轂高 + 41
@@ -45,18 +40,21 @@ export const WIRE = {h: 20};
 export const WIRE_WOOD = 3;
 export const WIRE_ABOVE_COLLAR = 1;
 export const TOP_HOLE = 34;
-export const PLAT = {len: 250, wid: 110, hole: 25};
 export const BOOM = {len: 350, wid: 30, thick: 5};
 export const DECK = 130;                 // 轉盤上下木板邊長
-export const DECK_T = 7;
-export const SHAFT_ABOVE_BASE = 500;     // 25 倍：主軸離底板頂面
-export const PIN_R = 58;                 // 擋銷距中心
-export const LIMIT_DEG = 169;
 export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認
 export const STUD_XS = [55, 135];        // 上層板螺柱對這兩站
 export const HEX_CORNER = 7;             // 主軸六角對角
 export const NUT_AF = 7.6;               // M4 螺帽對邊 7.0，實切 7.2 太緊，改開 7.6
+export const M4_NUT_H = 3.2;             // M4 螺帽高度
+export const FRAME_STEEL = 0.8;          // 轉盤上框鋼板厚，估計值
+export const WOOD_HEAD = 1.9;            // 木螺絲頭厚，估計值，要放進上下框空隙
+export const WOOD_LEN = 6;               // 3.5×6，長度從頭部底面到尖端
+export const BOLT_LOWER = 12;            // 下框 M4×12
+export const BOLT_PLATFORM = 22;         // 齒輪上板＋D1 鎖 C1
+export const BOLT_GEN = 12;              // 發電機 M4×12
+export const GEN_QTY = 4;                // 發電機兩處、兩側各一
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
@@ -67,10 +65,8 @@ export const E_MPA = 6000;
 export const GLUE_G = 15;
 export const UPPER_25 = 661;             // 上半部＋轉盤下板（calcD：631+30）
 export const UPPER_30 = 666;             // 30 倍齒輪組重 5 g
-export const YAW_LIMIT = 170;
 export const CYL_R = 500;
 export const CYL_H = 1000;
-export const REF_HUB = 480;
 export const REF_BLADE = 380;
 
 export const DEFAULTS = {
@@ -182,9 +178,71 @@ export function baseNetAreaMm2(base, slotFit) {
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
-export function shaftH(gear) { return gear === '30' ? SHAFT_30 : SHAFT_25; }
+/** 平台螺絲穿過齒輪上板、D1、C1 之後的長度。板厚改了，露出量和到 C2 的間隙跟著變。 */
+export function platformBolt(p) {
+  const grip = p.gearPlateT + p.gearPlateT + p.deckT;
+  const proud = round1(BOLT_PLATFORM - grip);
+  const tipToC2 = round1(TURN.thick - proud);
+  const nutPast = round1(proud - M4_NUT_H);
+  const tipToTop = round1(p.deckT - (WOOD_LEN - FRAME_STEEL));
+  return {grip, proud, tipToC2, nutPast, tipToTop, nutFull: proud + 1e-9 >= M4_NUT_H};
+}
 
-/** 轉盤版疊層。主軸離底板頂面 shaftAbove（30 倍再加 5）。往下扣齒輪板、上木板、轉盤、L1、L2。 */
+/** 整台實際用到的螺絲。長度常數在上面，不要在說明裡另寫一套。 */
+export function screwList(p) {
+  const b = platformBolt(p);
+  const rows = [
+    {
+      where: '轉盤上框鎖進 C1 轉盤上板',
+      spec: `木螺絲 3.5×${WOOD_LEN}（不沉頭）`,
+      qty: 4, nuts: 0,
+      dir: '由下往上',
+      nut: '無',
+      note: `十字 Ø3 導孔。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
+    },
+    {
+      where: '轉盤下框鎖 C2 轉盤下板，螺帽在 C3 柱頂板',
+      spec: `盤頭 M4×${BOLT_LOWER}`,
+      qty: 4, nuts: 4,
+      dir: '由上往下',
+      nut: 'M4 螺帽 ×4，放進 C3 六角槽',
+      note: '從 C1 對角 Ø10 孔把轉機頭對準。',
+    },
+    {
+      where: '齒輪上板與 D1 齒輪底板・加長鎖到 C1',
+      spec: `盤頭 M4×${BOLT_PLATFORM}`,
+      qty: 4, nuts: 4,
+      dir: '由上往下',
+      nut: 'M4 螺帽 ×4，在 C1 底下',
+      note: `對離前緣 55 與 135 的兩排。穿過 ${b.grip} mm 後露出 ${b.proud.toFixed(1)} mm，${b.nutFull ? '螺帽吃滿' : '螺帽未吃滿'}，尾端離 C2 頂面 ${b.tipToC2.toFixed(1)} mm。`,
+    },
+    {
+      where: '發電機鎖在齒輪組',
+      spec: `盤頭 M4×${BOLT_GEN}`,
+      qty: GEN_QTY, nuts: 0,
+      dir: '由齒輪底板鎖向發電機',
+      nut: '無另配螺帽',
+      note: '原齒輪組，兩側各兩顆。孔位這次沒有改。',
+    },
+  ];
+  const totals = [];
+  for (const row of rows) {
+    let t = totals.find(x => x.spec === row.spec);
+    if (!t) { t = {spec: row.spec, qty: 0, nuts: 0}; totals.push(t); }
+    t.qty += row.qty;
+    t.nuts += row.nuts;
+  }
+  const nutTotal = rows.reduce((s, r) => s + r.nuts, 0);
+  return {rows, totals, nutTotal, bolt: b};
+}
+
+/** 目前設計：主軸中心在齒輪上板頂面往上 70 mm，30 倍再加 5 mm。calcD 對照仍用 80／85，才能對上 json。 */
+export function shaftH(gear, legacy = false) {
+  if (legacy) return gear === '30' ? 85 : 80;
+  return gear === '30' ? SHAFT_30 : SHAFT_25;
+}
+
+/** 轉盤版疊層。主軸離地高度用 shaftAbove，不因 70 mm 這段而改。平台和下面的柱由齒輪上板頂面往下排。 */
 export function stackOf(p) {
   const deckT = p.deckT;
   const gearT = p.gearPlateT * GEAR_LAYERS;
@@ -312,8 +370,8 @@ export function compute(input = {}, opt = {}) {
   const T = p.thickness;
   const OUT = p.tube;
   const INN = OUT - 2 * T;
-  const sH = shaftH(p.gear);
   const legacy = !!opt.legacy;
+  const sH = shaftH(p.gear, legacy);
   const baseTop = legacy ? T : p.baseT;
   // legacy 維持 calcD 的塔頂，用來對照 json。v1.1 轉盤版由主軸離底板頂面往下扣。
   const st = legacy ? null : stackOf(p);
@@ -471,8 +529,8 @@ export function compute(input = {}, opt = {}) {
 
   const fit25 = autoFit(T);
   const fit30 = autoFit(T); // 葉長與輪轂高不隨倍率變；塔頂高會變
-  const tower30 = legacy ? round1(480 - SHAFT_30 - 5 - TURN.thick) : stackOf({...p, gear: '30'}).zL1Top;
-  const tower25 = legacy ? round1(480 - SHAFT_25 - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
+  const tower30 = legacy ? round1(480 - shaftH('30', true) - 5 - TURN.thick) : stackOf({...p, gear: '30'}).zL1Top;
+  const tower25 = legacy ? round1(480 - shaftH('25', true) - 5 - TURN.thick) : stackOf({...p, gear: '25'}).zL1Top;
   const gap = nutGap(2);
   const l2wood = l2Clearance(p.tube, SOCKET_CHAMFER);
   const turnNote = legacy ? '' : `上框孔在十字、下框孔在對角，兩框錯 45°。C3 六角孔平邊朝向方柱，對邊 ${NUT_AF.toFixed(1)} mm，方孔四角倒 ${SOCKET_CHAMFER} mm，螺帽孔旁邊的木料最薄約 ${l2wood.gapFlat.toFixed(2)} mm。`;
@@ -489,7 +547,7 @@ export function compute(input = {}, opt = {}) {
     turnNote, overhang: OVERHANG, pending: [
       'D1 齒輪底板寬 100、孔距前緣 15/55/95/135/175、距長邊 10、孔徑 5、內框 180×60（長 190 是側視量到的）',
       'KFL08 孔距 37 或 36、兩顆相距 90、軸承盒 70×70（只在軸承轉軸版）',
-      'M4 沉頭錐坑要另外锪，雷切只開直孔與藍圈',
+      '上框鋼板厚度與上下框空隙是估計值，拿到轉盤後請量測確認',
     ],
   };
 }

@@ -3,10 +3,11 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
-  HUB_R, ROTOR_X, YAW_LIMIT, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM,
+  HUB_R, ROTOR_X, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
+  screwList, FRAME_STEEL, WOOD_HEAD,
   BASE_FRAME, BASE_CROSS, BASE_WINDOW_R,
 } from './calc.mjs';
-import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, gearCorrectionSvg, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
+import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
 import {meshArrays, binarySTL, makeZip, edgeCheck} from './mesh.mjs';
 import {frontView, sideView, topView, sfChart, explodeView, STEPS} from './draw.mjs';
 
@@ -24,7 +25,7 @@ app.innerHTML = `
     <section class="panel card" id="view-3d">
       <h2>3D 整機</h2>
       <div class="toolbar">
-        <label>偏航 <input id="yaw" type="range" min="-${YAW_LIMIT}" max="${YAW_LIMIT}" value="0" step="1"> <b id="yawv">0°</b></label>
+        <label>偏航 <input id="yaw" type="range" min="-180" max="180" value="0" step="1"> <b id="yawv">0°</b></label>
         <button id="yawplay" type="button">播放掃掠</button>
         <label>爆炸 <input id="explode" type="range" min="0" max="100" value="0" step="1"></label>
         <button id="fit" type="button">重設視角</button>
@@ -62,9 +63,10 @@ app.innerHTML = `
     <section class="panel card" id="view-parts">
       <h2>零件與下載</h2>
       <div id="bom"></div>
+      <h3 style="margin:14px 0 6px">螺絲清單</h3>
+      <div id="screws"></div>
       <div class="btns">
         <button type="button" data-stl="hub">下載加長輪轂 STL（六角孔）</button>
-        <button type="button" id="gear-svg">下載 D1 齒輪底板・加長 SVG（教具老師修正）</button>
       </div>
     </section>
   </div>
@@ -118,7 +120,7 @@ for (const [title, list] of FIELDS) {
     const row = document.createElement('label');
     row.className = 'row';
     if (key === 'gear') {
-      row.innerHTML = `<span>${label}</span><select data-k="gear"><option value="25">25 倍（主軸離齒輪板 80）</option><option value="30">30 倍（85，主軸再高 5）</option></select><em></em>`;
+      row.innerHTML = `<span>${label}</span><select data-k="gear"><option value="25">25 倍（主軸在齒輪上板頂面往上 ${SHAFT_25} mm）</option><option value="30">30 倍（${SHAFT_30} mm，再高 5）</option></select><em></em>`;
     } else if (key === 'yawType') {
       row.innerHTML = `<span>${label}</span><select data-k="yawType"><option value="turntable">3 寸轉盤版（預設，完整）</option><option value="bearing">軸承轉軸版（概念，待確認）</option></select><em></em>`;
     } else {
@@ -248,11 +250,11 @@ function paint2d() {
     <div class="sf" style="margin-top:8px">${rows}</div>
     ${warns.map(w => `<div class="warn">${w}</div>`).join('') || '<div class="oknote">以轉盤頂面為準，葉尖、尾翼、底座角與最高點都在 Ø100 cm × 高 100 cm 圓柱內。</div>'}
     ${ground}
-    <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離 A1 底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm。葉尖到 A1 底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（A1 底板頂面到 C3 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
+    <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離 A1 底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm，也在齒輪上板頂面往上 ${spec.sH.toFixed(0)} mm。離地高度是參數，不跟著這 70 mm 改。葉尖到 A1 底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（A1 底板頂面到 C3 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
     <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}，外框四角 R10。四個象限各一個圓角窗，外框寬 ${BASE_FRAME} mm，十字寬 ${BASE_CROSS} mm，窗角 R${BASE_WINDOW_R}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
     <p class="note">出線孔在標了「B2 上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠 A2 也至少留 3 mm。離 A1 底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過 A3 柱腳框。上緣沒有再抬高，離下方 B4 底緣只剩 3 mm。</p>
     <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。D1 齒輪底板・加長才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。D2 尾桿厚 ${BOOM.thick} mm，底面貼在 D1 頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
-    <p class="note">${spec.turnNote} C1 轉盤上板 130×130×${state.deckT}，M4 沉頭鎖上框（十字），對角 Ø10 讓位。D1 齒輪底板・加長用 C1 的 4 顆 M4 鎖上，可以整組拆下，孔對離前緣 55／135。C2 轉盤下板鎖下框（對角），十字 Ø12 讓套筒。C3 柱頂板的方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），榫用來定位，不用另外開槽，C2 壓在榫頂上面。C4 限位塊黏在 C2，擋銷距中心 58 mm。</p>
+    <p class="note">${spec.turnNote} C2 十字方向不再開孔。C3 方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），不用另外開槽，C2 壓在榫頂上面。偏航可以轉滿一圈。上框鋼板厚 ${FRAME_STEEL} mm、上下框空隙是估計值，拿到轉盤後請量測確認：木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。螺絲規格見下方清單。</p>
     <p class="note">${state.yawType === 'bearing' ? '目前是軸承轉軸版，只是概念：兩顆 KFL08 相距約 90，夾 Ø8 鋼軸，裝在 70×70 盒裡。孔距 37 或 36 都待確認，沒有正式雷切檔。' : '目前是 3 寸轉盤版。'} 待確認：${spec.pending.join('；')}。</p>
     <p class="note">塔重 <b data-k="tower">${Math.round(spec.towerMass)}</b> g，整機 <b data-k="total">${Math.round(spec.totalMass)}</b> g（密度 ${state.density} g/cm³，上半部沿用 ${Math.round(spec.upper)} g）。4 m/s 塔頂撓度 <b data-k="defl">${spec.deflTop.toFixed(3)}</b> mm。葉尖離底板 ${cl.abovePlate.toFixed(0)} mm，扣彎曲預留後 ${cl.abovePlateAfter.toFixed(0)} mm。葉根後緣距齒輪前緣 ${cl.rootGap.toFixed(1)} mm。</p>
     <table class="compare"><thead><tr><th></th><th>目前</th><th>calcD.json 原假設（隔板 4、葉長 380、輪轂 480、塔頂 80）</th></tr></thead><tbody>
@@ -281,10 +283,10 @@ function paint2d() {
   $('#laser-title').textContent = `雷切排版（7 mm ${byThick[7].w}×${byThick[7].h} mm 共 ${byThick[7].count} 張、5 mm ${byThick[5].w}×${byThick[5].h} mm 共 ${byThick[5].count} 張）`;
   const role = {
     7: 'A1 底板、C1 轉盤上板、C2 轉盤下板、C3 柱頂板',
-    5: 'B1 壁板・有槽、B2 壁板・出線、B3 壁板・平、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條、C4 限位塊',
+    5: 'B1 壁板・有槽、B2 壁板・出線、B3 壁板・平、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條',
   };
   const s7 = byThick[7], s5 = byThick[5];
-  $('#laser-note').textContent = `紅線切割、藍線與藍字雕刻。檔案以 mm 為單位，請照實際尺寸匯入，不要另外縮放。預覽為了塞進畫面才縮小，下載檔不會縮。7 mm 零件（A1 底板、C1 轉盤上板、C2 轉盤下板、C3 柱頂板）用 ${s7.w}×${s7.h} 板；5 mm 零件（B1–B3 壁板、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條、C4 限位塊）用 ${s5.w}×${s5.h} 板。板邊留 ${SHEET_MARGIN} mm，零件間距 ${SHEET_GAP} mm。正方形 A1 最大 ${Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN} mm。壁板比短邊長時要沿著長邊排，比長邊還長就排不進去。零件太大、A1 邊長或主軸高度超過時，上面和這裡都會出現提示。`;
+  $('#laser-note').textContent = `紅線切割、藍線與藍字雕刻。檔案以 mm 為單位，請照實際尺寸匯入，不要另外縮放。預覽為了塞進畫面才縮小，下載檔不會縮。7 mm 零件（A1 底板、C1 轉盤上板、C2 轉盤下板、C3 柱頂板）用 ${s7.w}×${s7.h} 板；5 mm 零件（B1–B3 壁板、B4 隔板與備品、A2 補強片、A3 柱腳框、D2 尾桿、D1 齒輪底板・加長、D3 尾桿導條）用 ${s5.w}×${s5.h} 板。板邊留 ${SHEET_MARGIN} mm，零件間距 ${SHEET_GAP} mm。正方形 A1 最大 ${Math.min(s7.w, s7.h) - 2 * SHEET_MARGIN} mm。壁板比短邊長時要沿著長邊排，比長邊還長就排不進去。零件太大、A1 邊長或主軸高度超過時，上面和這裡都會出現提示。`;
   const fitHtml = (sheets.fitWarnings || []).map(w => `<div class="warn">${w}</div>`).join('');
   $('#laser').innerHTML = fitHtml + sheets.groups.map(g => {
     const bad = g.overflow.length || g.count > 1;
@@ -307,7 +309,13 @@ function paint2d() {
     <tr><td>上半部（齒輪、葉片、尾、C2）</td><td>${spec.upper}</td><td>沿用方案 D，不隨葉長增減</td></tr>
     <tr><td>合計</td><td>${Math.round(spec.totalMass)}</td><td>4 m/s 安全係數 ${sf4.toFixed(2)}</td></tr>
     </tbody></table>
-    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×350、C4、D1（5 mm，加長到 270）、D3 兩條。另檔：D1 齒輪底板・加長（教具老師修正；內框窗已切穿，不再另割 Ø20；寬度、孔位、內框待確認）。上板不加長，原齒輪組設計不改。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。擋銷用 M4 螺栓。</p>`;
+    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×350、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。</p>`;
+  const screws = screwList(spec.params);
+  const screwRows = screws.rows.map(r => `<tr><td>${r.where}</td><td>${r.spec}</td><td>${r.qty}</td><td>${r.dir}</td><td>${r.nut}</td><td>${r.note}</td></tr>`).join('');
+  const screwTotals = screws.totals.map(t => `<tr><td>${t.spec}</td><td>${t.qty} 顆</td><td>${t.nuts ? t.nuts + ' 顆' : '無'}</td></tr>`).join('');
+  $('#screws').innerHTML = `<table id="screw-table"><thead><tr><th>用在哪裡</th><th>規格與頭型</th><th>數量</th><th>方向</th><th>螺帽／墊片</th><th>備註</th></tr></thead><tbody>${screwRows}</tbody></table>
+    <table><thead><tr><th>規格合計</th><th>螺絲</th><th>螺帽</th></tr></thead><tbody>${screwTotals}<tr><td>M4 螺帽合計</td><td></td><td>${screws.nutTotal} 顆</td></tr></tbody></table>
+    <p class="note">沒有另配墊片。上框鋼板厚 ${FRAME_STEEL} mm、上下框空隙是估計值，拿到轉盤後請量測確認。木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。</p>`;
 }
 
 function clearGroup(g) {
@@ -451,7 +459,8 @@ setInterval(() => {
   if (!playing) return;
   const el = $('#yaw');
   let v = +el.value + playDir * 2;
-  if (v >= YAW_LIMIT || v <= -YAW_LIMIT) { playDir *= -1; v = Math.max(-YAW_LIMIT, Math.min(YAW_LIMIT, v)); }
+  if (v > 180) v -= 360;
+  if (v < -180) v += 360;
   el.value = v;
   applyPose();
 }, 40);
@@ -476,11 +485,6 @@ document.querySelectorAll('[data-stl]').forEach(b => b.onclick = () => {
   const k = b.dataset.stl;
   save(binarySTL(printed[k].solid, 'wind-stand'), `${printed[k].name}.stl`, 'model/stl');
 });
-$('#gear-svg').onclick = () => {
-  if (!spec) return;
-  save(new TextEncoder().encode(gearCorrectionSvg(spec)), '齒輪組下板_穿線與加長尾桿_教具老師修正.svg', 'image/svg+xml');
-};
-
 applyAuto();
 syncForm();
 paint2d();
