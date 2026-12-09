@@ -300,9 +300,9 @@ function sandbagMarks(half, tenonOuter) {
     {kind: 'rect', x: stop, y: x0, w: depth, h: width, label: '沙袋'},
   ];
 }
-/** C1、C2 的穿線孔。圓心在板中心，Ø20 正圓，兩片用同一組點，上下對齊。 */
+/** C1、C2 的穿線孔。圓心在板中心，Ø36 正圓，兩片用同一組點，上下對齊。 */
 export function wireOpening() {
-  return circlePts(0, 0, 10, 48);
+  return circlePts(0, 0, 18, 48);
 }
 
 function yawPlates(spec) {
@@ -456,8 +456,8 @@ export function groupNotice({thick, w, h, count, overflow}) {
 function packChoices(part, usableW, usableH, gap) {
   const list = [];
   const fit = (w, h) => w <= usableW + 0.05 && h <= usableH + 0.05;
-  if (fit(part.w, part.h)) list.push({rot: 0, w: part.w + gap, h: part.h + gap});
-  if (Math.abs(part.w - part.h) > 0.05 && fit(part.h, part.w)) list.push({rot: 90, w: part.h + gap, h: part.w + gap});
+  if (fit(part.w, part.h)) list.push({rot: 0, w: part.w + gap, h: part.h + gap, pw: part.w, ph: part.h});
+  if (Math.abs(part.w - part.h) > 0.05 && fit(part.h, part.w)) list.push({rot: 90, w: part.h + gap, h: part.w + gap, pw: part.h, ph: part.w});
   return list;
 }
 
@@ -493,8 +493,20 @@ function splitFree(free, used) {
   return kept;
 }
 
-function placeScore(mode, rect, choice) {
+function usedBox(sheet, extra) {
+  let x1 = 0, y1 = 0;
+  const eat = (x, y, w, h) => { x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); };
+  for (const it of sheet.items) eat(it.packX, it.packY, it.pw, it.ph);
+  if (extra) eat(extra.x, extra.y, extra.w, extra.h);
+  return {x1, y1, area: x1 * y1};
+}
+
+function placeScore(mode, rect, choice, sheet) {
   const dw = rect.w - choice.w, dh = rect.h - choice.h;
+  if (mode === 'tight') {
+    const box = usedBox(sheet, {x: rect.x, y: rect.y, w: choice.pw, h: choice.ph});
+    return box.area * 1000 + box.x1 * 10 + box.y1;
+  }
   if (mode === 'bssf') return Math.min(dw, dh) * 1e6 + Math.max(dw, dh);
   if (mode === 'baf') return rect.w * rect.h * 1e3 + Math.min(dw, dh);
   return rect.y * 1e6 + rect.x * 1e3 + choice.h;
@@ -511,12 +523,12 @@ function packHeuristic(items, binW, binH, mode) {
       for (const rect of sheet.free) {
         for (const choice of item.choices) {
           if (choice.w > rect.w + 0.05 || choice.h > rect.h + 0.05) continue;
-          const score = placeScore(mode, rect, choice);
+          const score = placeScore(mode, rect, choice, sheet);
           if (!best || score < best.score) best = {score, rect, choice};
         }
       }
       if (!best) return false;
-      sheet.items.push({part: item.part, rot: best.choice.rot, packX: best.rect.x, packY: best.rect.y});
+      sheet.items.push({part: item.part, rot: best.choice.rot, packX: best.rect.x, packY: best.rect.y, pw: best.choice.pw, ph: best.choice.ph});
       sheet.free = splitFree(sheet.free, {x: best.rect.x, y: best.rect.y, w: best.choice.w, h: best.choice.h});
       return true;
     };
@@ -546,11 +558,15 @@ export function packParts(parts, stock, margin = SHEET_MARGIN, gap = SHEET_GAP) 
     (a, b) => b.part.w - a.part.w || b.part.h - a.part.h,
   ];
   let best = null;
-  for (const mode of ['bl', 'bssf', 'baf']) {
+  for (const mode of ['tight', 'bl', 'bssf', 'baf']) {
     for (const sort of sorters) {
       const run = packHeuristic([...items].sort(sort), binW, binH, mode);
-      const used = run.sheets.reduce((s, sh) => s + sh.items.reduce((a, it) => a + it.part.w * it.part.h, 0), 0);
-      const score = run.overflow.length * 1e9 + run.sheets.length * 1e6 - used;
+      let x1 = 0, y1 = 0;
+      for (const sh of run.sheets) for (const it of sh.items) {
+        x1 = Math.max(x1, it.packX + it.pw);
+        y1 = Math.max(y1, it.packY + it.ph);
+      }
+      const score = run.overflow.length * 1e15 + run.sheets.length * 1e12 + x1 * y1;
       if (!best || score < best.score) best = {score, ...run};
     }
   }
