@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
-import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, platformBolt, M4_NUT_H, BOLT_PLATFORM} from '../src/calc.mjs';
+import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, upperBolt, M4_NUT_H, BOLT_UPPER} from '../src/calc.mjs';
 import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg, STEPS} from '../src/draw.mjs';
@@ -40,18 +40,13 @@ const c2part = g7.sheets.flatMap(s => s.items).find(i => i.part.id === 'l1').par
 const c2 = c2part.holes.map(holeR).filter(c => c.round);
 const c2Big = c2.filter(c => c.r > 4 && Math.abs(c.rad - TURN.boltR) < 2);
 const c2Diag = c2.filter(c => Math.abs(c.rad - TURN.boltR) < 1 && c.r < 3);
-const bolt = platformBolt(spec.params);
-const tipClear = bolt.tipToTop;
-const threadOut = bolt.proud;
-const nutH = M4_NUT_H;
-const studs = c1.filter(c => Math.abs(c.r - 2.1) < 0.15 && c.rad > 45);
-const sweep = studs.map(c => c.rad).sort((a, b) => a - b);
-ok(c1Cross.length === 4 && c1Cross.every(c => Math.abs(c.r * 2 - 3) < 0.05) && !up.eng.some(e => e.kind === 'circle'), `C1 十字 Ø${(c1Cross[0].r * 2).toFixed(2)} × ${c1Cross.length}，沒有沉頭圈`);
+const bolt = upperBolt(spec.params);
+ok(c1Cross.length === 4 && c1Cross.every(c => Math.abs(c.r * 2 - 4.4) < 0.05) && !up.eng.some(e => e.kind === 'circle'), `C1 十字 Ø${(c1Cross[0].r * 2).toFixed(2)} × ${c1Cross.length}，沒有沉頭圈`);
 ok(c1Diag.length === 4 && c1Diag.every(c => Math.abs(c.r * 2 - 12) < 0.05), `C1 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} × ${c1Diag.length}`);
 ok(c2Big.length === 4 && c2Big.every(c => Math.abs(c.r * 2 - 12) < 0.05 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1)) && c2Diag.length === 4 && c2Diag.every(c => Math.abs(c.r * 2 - 4.2) < 0.08), `C2 十字 Ø${(c2Big[0].r * 2).toFixed(2)} × ${c2Big.length}，對角孔 ${c2Diag.length} 個 Ø${(c2Diag[0].r * 2).toFixed(2)}`);
-ok(Math.abs(tipClear - 1.8) < 0.01 && BOLT_PLATFORM === 22 && Math.abs(threadOut - 5) < 0.01 && bolt.nutFull && Math.abs(bolt.tipToC2 - 3.8) < 0.05, `螺絲尖離頂面 ${tipClear.toFixed(1)} mm，M4×${BOLT_PLATFORM} 露出 ${threadOut.toFixed(1)} mm，吃滿 ${bolt.nutFull}，尾端到 C2 ${bolt.tipToC2.toFixed(1)} mm`);
-console.log(`量測 C1 十字半徑 ${TURN.boltR} Ø${(c1Cross[0].r * 2).toFixed(2)} 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} 木螺絲尖離 C1 頂面 ${tipClear.toFixed(2)} mm`);
-console.log(`量測 M4×${BOLT_PLATFORM} 穿過 ${bolt.grip} mm 後露出 ${threadOut.toFixed(2)} mm，螺帽 ${nutH} mm，超出螺帽 ${(threadOut - nutH).toFixed(2)} mm；尾端到 C2 頂 ${bolt.tipToC2.toFixed(2)} mm；掃掠半徑 ${sweep.map(v => v.toFixed(2)).join('、')} mm`);
+ok(BOLT_UPPER === 12 && Math.abs(bolt.grip - 7.8) < 0.01 && Math.abs(bolt.proud - 4.2) < 0.01 && Math.abs(bolt.pastNut - 1) < 0.01 && bolt.nutFull, `M4×${BOLT_UPPER} 穿過 ${bolt.grip.toFixed(1)} mm，C1 頂面之上 ${bolt.proud.toFixed(1)} mm，螺帽 ${M4_NUT_H} mm，再伸出 ${bolt.pastNut.toFixed(1)} mm`);
+console.log(`量測 C1 十字半徑 ${TURN.boltR} Ø${(c1Cross[0].r * 2).toFixed(2)} 對角 Ø${(c1Diag[0].r * 2).toFixed(2)}`);
+console.log(`量測 M4×${BOLT_UPPER} 穿過 ${bolt.grip.toFixed(2)} mm 後在 C1 頂面之上 ${bolt.proud.toFixed(2)} mm，超出螺帽 ${bolt.pastNut.toFixed(2)} mm`);
 function pairGap(a, b) {
   const xGap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
   const yGap = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1);
@@ -118,11 +113,10 @@ function polyGap(a, b) {
   const classified = up.holes.map((h, i) => ({i, h, ...holeR(h)}));
   const diags = classified.filter(c => c.round && Math.abs(c.r * 2 - 12) < 0.08 && Math.abs(c.rad - TURN.boltR) < 1);
   const studs = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12);
-  const pilots = classified.filter(c => c.round && Math.abs(c.r * 2 - 3) < 0.08);
+  const pilots = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.4) < 0.08);
   const wires = classified.filter(c => c.round && Math.abs(c.r * 2 - 20) < 0.15 && Math.hypot(c.cx, c.cy) < 0.2);
-  let toStud = Infinity, toPilot = Infinity, toWire = Infinity, toEdge = Infinity, toMate = Infinity;
+  let toPilot = Infinity, toWire = Infinity, toEdge = Infinity, toMate = Infinity;
   for (const d of diags) {
-    for (const s of studs) toStud = Math.min(toStud, polyGap(d.h, s.h));
     for (const p of pilots) toPilot = Math.min(toPilot, polyGap(d.h, p.h));
     for (const w of wires) toWire = Math.min(toWire, polyGap(d.h, w.h));
     toEdge = Math.min(toEdge, polyGap(d.h, up.outline));
@@ -138,9 +132,9 @@ function polyGap(a, b) {
     return s;
   };
   const c1Cut = cut(up.outline) + up.holes.reduce((s, h) => s + cut(h), 0);
-  ok(diags.length === 4 && studs.length === 4 && pilots.length === 4 && Math.abs(dia - 12) < 0.05 && toStud > 3 && toStud < 4 && toEdge > 10 && toPilot > 10 && toWire > 5, `C1 對角實測 Ø${dia.toFixed(2)}，離 Ø4.2 ${toStud.toFixed(2)} mm，離外框 ${toEdge.toFixed(2)} mm，離 Ø3 ${toPilot.toFixed(2)} mm`);
+  ok(diags.length === 4 && studs.length === 0 && pilots.length === 4 && Math.abs(dia - 12) < 0.05 && toEdge > 10 && toPilot > 3 && toWire > 5, `C1 對角實測 Ø${dia.toFixed(2)}，已無 Ø4.2，離外框 ${toEdge.toFixed(2)} mm，離 Ø4.4 ${toPilot.toFixed(2)} mm`);
   console.log(`量測 C1 對角孔 Ø${dia.toFixed(2)} 圓心 (${diags.map(d => d.cx.toFixed(2) + ',' + d.cy.toFixed(2)).join('；')})`);
-  console.log(`量測 C1 Ø12 孔邊到 Ø4.2 ${toStud.toFixed(2)} mm、到 Ø3 ${toPilot.toFixed(2)} mm、到出線孔 ${toWire.toFixed(2)} mm、到另一個 Ø12 ${toMate.toFixed(2)} mm、到外框 ${toEdge.toFixed(2)} mm；C1 切割長 ${c1Cut.toFixed(2)} mm`);
+  console.log(`量測 C1 Ø12 孔邊到 Ø4.4 ${toPilot.toFixed(2)} mm、到出線孔 ${toWire.toFixed(2)} mm、到另一個 Ø12 ${toMate.toFixed(2)} mm、到外框 ${toEdge.toFixed(2)} mm；C1 切割長 ${c1Cut.toFixed(2)} mm`);
 }
 {
   const plates = [
@@ -171,9 +165,8 @@ function polyGap(a, b) {
     ok(locks.length === 4 && Math.abs(dia - 5.2) < 0.05 && Math.abs(edge - 7.4) < 0.15, `${name} 定位孔 ${locks.length} 個 Ø${dia.toFixed(2)}，離板邊 ${edge.toFixed(2)} mm，離最近的孔 ${near.toFixed(2)} mm`);
     console.log(`量測 ${name} 定位孔 Ø${dia.toFixed(2)} 圓心 (${locks.map(c => c.cx.toFixed(2) + ',' + c.cy.toFixed(2)).join('；')}) 離板邊 ${edge.toFixed(2)} 離最近孔 ${near.toFixed(2)}`);
   }
-  const wide = compute({gearWid: 110});
-  ok(!spec.warnings.some(w => w.includes('定位孔')) && wide.warnings.some(w => w.includes('定位孔') && w.includes('110')), `預設不提示，寬 110 會提示：${wide.warnings.find(w => w.includes('定位孔')) || '沒有'}`);
-  console.log(`量測 定位孔邊到 D1 側邊（寬 ${spec.params.gearWid}） ${side.toFixed(2)} mm`);
+  ok(!spec.warnings.some(w => w.includes('定位孔')), 'D1 外形已固定，不再用底板寬度提示蓋住定位孔');
+  console.log(`量測 C1 定位孔邊到舊寬度參考線（寬 ${spec.params.gearWid}） ${side.toFixed(2)} mm`);
 }
 {
   const info = h => {
@@ -185,7 +178,7 @@ function polyGap(a, b) {
     return {h, cx, cy, r: rs.reduce((a, b) => a + b, 0) / rs.length, round};
   };
   const byId = Object.fromEntries(laserParts(spec).map(p => [p.id, p]));
-  const pilots = byId.upper.holes.map(info).filter(c => c.round && Math.abs(c.r * 2 - 3) < 0.08 && Math.abs(c.rad ?? Math.hypot(c.cx, c.cy) - TURN.boltR) < 1 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
+  const pilots = byId.upper.holes.map(info).filter(c => c.round && Math.abs(c.r * 2 - 4.4) < 0.08 && Math.abs(c.rad ?? Math.hypot(c.cx, c.cy) - TURN.boltR) < 1 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
   const reach = (part) => part.holes.map(info).filter(c => c.round && Math.abs(c.r * 2 - 12) < 0.08 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1) && Math.hypot(c.cx, c.cy) > 30);
   const c2h = reach(byId.l1);
   const c3h = reach(byId.l2);
@@ -215,7 +208,7 @@ function polyGap(a, b) {
     overlap = Math.max(overlap, edgeR - inward);
   }
   ok(c2h.length === 4 && c3h.length === 4 && coax < 0.05 && Math.abs(c2edge - 18) < 0.15 && Math.abs(c2wire - 25) < 0.3 && Math.abs(c2diag - 23.3) < 0.2 && Math.abs(c3edge - 18) < 0.15 && Math.abs(c3socket - 9.8) < 0.2 && Math.abs(c3hex - 21.4) < 0.3 && Math.abs(c2lock - 48.2) < 0.3, `十字 Ø12：C2 離板邊 ${c2edge.toFixed(2)} 離穿線孔 ${c2wire.toFixed(2)} 離 Ø4.2 ${c2diag.toFixed(2)}；C3 離板邊 ${c3edge.toFixed(2)} 離方孔 ${c3socket.toFixed(2)} 離六角 ${c3hex.toFixed(2)}；離定位孔 ${c2lock.toFixed(2)}／${c3lock.toFixed(2)}`);
-  console.log(`量測 十字 Ø12 與 C1 Ø3 同軸差 ${coax.toFixed(3)} mm`);
+  console.log(`量測 十字 Ø12 與 C1 Ø4.4 同軸差 ${coax.toFixed(3)} mm`);
   console.log(`量測 C2 孔邊到板邊 ${c2edge.toFixed(2)}、穿線孔 ${c2wire.toFixed(2)}、Ø4.2 ${c2diag.toFixed(2)}、定位孔 ${c2lock.toFixed(2)}`);
   console.log(`量測 C3 孔邊到板邊 ${c3edge.toFixed(2)}、方孔 ${c3socket.toFixed(2)}、六角槽 ${c3hex.toFixed(2)}、定位孔 ${c3lock.toFixed(2)}`);
   console.log(`量測 下框 71 mm、與上框錯 45°，十字方向外緣在半徑 ${edgeR.toFixed(2)}；Ø12 內緣伸進框邊 ${overlap.toFixed(2)} mm`);
@@ -338,7 +331,7 @@ const M = await Module();
 M.setup();
 const pr = buildPrinted(M, spec);
 const gearSvg = gearCorrectionSvg(spec);
-ok(gearSvg.includes('教具老師修正') && gearSvg.includes('待確認') && gearSvg.includes('不再另割 Ø20') && !gearSvg.includes('執行長'), '修正檔註明內框已切穿、不再另割 Ø20，且不改原設計的稱呼');
+ok(gearSvg.includes('待實量確認') && gearSvg.includes('綠孔') && !gearSvg.includes('執行長'), 'D1 檔註明綠孔待實量確認');
 for (const k of ['hub']) {
   const e = edgeCheck(pr[k].solid);
   const stl = binarySTL(pr[k].solid);
@@ -369,13 +362,89 @@ ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm
 
 {
   const joined = STEPS.join('\n');
-  const iWood = joined.indexOf('3.5×6');
+  const iUp = joined.indexOf('M4×12');
   const iNut = joined.indexOf('六角槽放入');
   const iLower = joined.indexOf('M4×14');
-  const iD1 = joined.indexOf('下框鎖好之後');
+  const iD1 = joined.indexOf('M4×18');
+  const iGear = joined.indexOf('M4×16');
   const iM5 = joined.indexOf('M5×40');
-  const iAgain = joined.indexOf('日後要再鎖');
-  ok(iWood >= 0 && iWood < iNut && iNut < iLower && iLower < iD1 && iD1 < iM5 && iM5 < iAgain, `組裝順序 木螺絲 ${iWood}、放螺帽 ${iNut}、下框 ${iLower}、D1 ${iD1}、定位 ${iM5}、再鎖 ${iAgain}`);
+  ok(iUp >= 0 && iUp < iNut && iNut < iLower && iLower < iD1 && iD1 < iGear && iGear < iM5, `組裝順序 上框 ${iUp}、放螺帽 ${iNut}、下框 ${iLower}、D1 ${iD1}、綠孔 ${iGear}、定位 ${iM5}`);
+}
+{
+  const d1 = laserParts(spec).find(p => p.id === 'gear-lower');
+  const xs = d1.outline.map(p => p[0]);
+  const ys = d1.outline.map(p => p[1]);
+  const inside = (x, y, poly) => {
+    let n = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      if ((a[1] > y) !== (b[1] > y)) {
+        const xat = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
+        if (x < xat) n++;
+      }
+    }
+    return n % 2 === 1;
+  };
+  const ctr = h => {
+    let x = 0, y = 0;
+    for (const p of h) { x += p[0]; y += p[1]; }
+    return [x / h.length, y / h.length];
+  };
+  const radOf = h => {
+    const [x, y] = ctr(h);
+    return h.reduce((s, p) => s + Math.hypot(p[0] - x, p[1] - y), 0) / h.length;
+  };
+  const win = d1.holes[0];
+  let wood = polyGap(win, d1.outline);
+  for (const h of d1.holes) {
+    if (h !== win) {
+      wood = Math.min(wood, polyGap(h, d1.outline), polyGap(h, win));
+      const [x, y] = ctr(h);
+      ok(inside(x, y, d1.outline) && !inside(x, y, win), `孔 (${x.toFixed(1)}, ${y.toFixed(1)}) 在木頭上`);
+    }
+  }
+  for (let i = 0; i < d1.holes.length; i++) for (let j = i + 1; j < d1.holes.length; j++) {
+    if (d1.holes[i] === win || d1.holes[j] === win) continue;
+    wood = Math.min(wood, polyGap(d1.holes[i], d1.holes[j]));
+  }
+  ok(wood >= 5, `D1 最窄木頭 ${wood.toFixed(2)} mm`);
+  const reds = d1.holes.filter(h => Math.abs(radOf(h) * 2 - 5.2) < 0.08).map(ctr);
+  const corners = up.holes.map(holeR).filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.05 && Math.abs(Math.abs(c.cy) - 55) < 0.05);
+  let coax = 0;
+  for (const c of corners) {
+    const best = Math.min(...reds.map(([x, y]) => Math.hypot(x - (GEAR_FRONT_X - c.cx), y - c.cy)));
+    coax = Math.max(coax, best);
+  }
+  ok(reds.length === 4 && corners.length === 4 && coax < 0.05, `紅孔與 C1 角孔同軸，最大差 ${coax.toFixed(3)} mm`);
+  const nuts = up.holes.map(holeR).filter(c => Math.abs(c.r * 2 - 4.4) < 0.08 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
+  let flatClear = Infinity, cornerClear = Infinity;
+  for (const c of nuts) {
+    const x = GEAR_FRONT_X - c.cx, y = c.cy;
+    let d = Infinity;
+    for (let i = 0; i < win.length; i++) {
+      const a = win[i], b = win[(i + 1) % win.length];
+      d = Math.min(d, segDist(x, y, a[0], a[1], b[0], b[1]));
+    }
+    ok(inside(x, y, win), `螺帽中心 (${x.toFixed(1)}, ${y.toFixed(1)}) 在窗口內`);
+    flatClear = Math.min(flatClear, d - 3.5);
+    cornerClear = Math.min(cornerClear, d - 7 / Math.sqrt(3));
+  }
+  ok(nuts.length === 4 && flatClear >= 0.5, `十字螺帽對邊 7 離窗口 ${flatClear.toFixed(2)} mm`);
+  let pilotGap = Infinity;
+  const pilotHoles = up.holes.map(h => ({h, ...holeR(h)})).filter(c => c.round && Math.abs(c.r * 2 - 4.4) < 0.08);
+  for (const p of pilotHoles) {
+    for (const h of up.holes) if (h !== p.h) pilotGap = Math.min(pilotGap, polyGap(p.h, h));
+  }
+  ok(pilotHoles.length === 4 && pilotGap >= 3, `C1 Ø4.4 孔邊到其他孔 ${pilotGap.toFixed(2)} mm`);
+  const greens = d1.holes.map(h => ({c: ctr(h), r: radOf(h)})).filter(o => Math.abs(o.r * 2 - 5) < 0.08);
+  const wantG = [[15, 40], [15, -40], [175, 40], [175, -40]];
+  ok(greens.length === 4 && wantG.every(([x, y]) => greens.some(g => Math.hypot(g.c[0] - x, g.c[1] - y) < 0.05)), '綠孔在 (15/175, ±40) Ø5');
+  const gone = d1.holes.filter(h => radOf(h) < 4).map(ctr).filter(([x, y]) => [55, 95, 135].some(v => Math.abs(x - v) < 0.2) || (Math.abs(x - 95) < 0.2 && Math.abs(Math.abs(y) - 55) < 0.2));
+  ok(gone.length === 0, '舊的 55/95/135 與中間藍孔已取消');
+  console.log(`量測 D1 外形 x ${Math.min(...xs).toFixed(2)}～${Math.max(...xs).toFixed(2)}，y ${Math.min(...ys).toFixed(2)}～${Math.max(...ys).toFixed(2)}，最窄木頭 ${wood.toFixed(2)} mm`);
+  console.log(`量測 紅孔 ${reds.map(([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join(' ')} 同軸差 ${coax.toFixed(3)} mm`);
+  console.log(`量測 綠孔 ${greens.map(g => `(${g.c[0].toFixed(2)}, ${g.c[1].toFixed(2)})`).join(' ')}`);
+  console.log(`量測 螺帽對邊離窗口 ${flatClear.toFixed(2)} mm，對角離窗口 ${cornerClear.toFixed(2)} mm；Ø4.4 到其他孔 ${pilotGap.toFixed(2)} mm`);
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 ok(html.includes('href="style.css"') && html.includes('src="app.js"') && !html.includes('src="/') && !html.includes('href="/'), '頁面資源用相對路徑');
