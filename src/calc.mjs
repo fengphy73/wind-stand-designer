@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.5 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.6 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.5';
+export const VERSION = '1.2.6';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -53,10 +53,13 @@ export const M4_NUT_H = 3.2;             // M4 螺帽高度
 export const FRAME_STEEL = 0.8;          // 轉盤上框鋼板厚，估計值
 export const WOOD_HEAD = 1.9;            // 木螺絲頭厚，估計值，要放進上下框空隙
 export const WOOD_LEN = 6;               // 3.5×6，長度從頭部底面到尖端
-export const BOLT_LOWER = 12;            // 下框 M4×12
+export const BOLT_LOWER = 14;            // 下框 M4×14。C3 六角槽是切穿的，螺帽會往下掉，12 mm 不夠。
 export const BOLT_PLATFORM = 22;         // 齒輪上板＋D1 鎖 C1
 export const BOLT_GEN = 12;              // 發電機 M4×12
 export const GEN_QTY = 4;                // 發電機兩處、兩側各一
+export const LOCK_DIA = 5.2;             // 四角定位孔，C1、C2、C3 對齊
+export const LOCK_C = 55;                // 孔心，離 130 板邊 10 mm
+export const BOLT_LOCK = 40;             // 不需轉動時，M5×40 從 C3 底下往上鎖
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
@@ -276,6 +279,17 @@ export function baseNetAreaMm2(base, slotFit, style = 'square') {
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
+/** 下框螺絲。頭穿過 C1 的 Ø12，座在下框鋼板上，再穿過 C2，螺帽在 C3。鋼板厚用上框的估計值。 */
+export function lowerBolt(p) {
+  const frame = FRAME_STEEL;
+  const toNutBottomFlush = frame + p.deckT + M4_NUT_H;
+  const proudFlush = round1(BOLT_LOWER - toNutBottomFlush);
+  const drop = p.deckT - M4_NUT_H;
+  const engageDrop = round1(BOLT_LOWER - (frame + p.deckT + drop));
+  const pastC3 = round1(BOLT_LOWER - (frame + p.deckT + p.deckT));
+  return {frame, proudFlush, engageDrop, pastC3};
+}
+
 /** 平台螺絲穿過齒輪上板、D1、C1 之後的長度。板厚改了，露出量和到 C2 的間隙跟著變。 */
 export function platformBolt(p) {
   const grip = p.gearPlateT + p.gearPlateT + p.deckT;
@@ -289,6 +303,7 @@ export function platformBolt(p) {
 /** 整台實際用到的螺絲。長度常數在上面，不要在說明裡另寫一套。 */
 export function screwList(p) {
   const b = platformBolt(p);
+  const low = lowerBolt(p);
   const rows = [
     {
       where: '轉盤上框鎖進 C1 轉盤上板',
@@ -296,7 +311,7 @@ export function screwList(p) {
       qty: 4, nuts: 0,
       dir: '由下往上',
       nut: '無',
-      note: `十字 Ø3 導孔。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
+      note: `十字 Ø3 導孔。裝好後可從 C3、C2 的十字 Ø12 孔由下往上鎖。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
     },
     {
       where: '轉盤下框鎖 C2 轉盤下板，螺帽在 C3 柱頂板',
@@ -304,7 +319,7 @@ export function screwList(p) {
       qty: 4, nuts: 4,
       dir: '由上往下',
       nut: 'M4 螺帽 ×4，放進 C3 六角槽',
-      note: '從 C1 對角 Ø10 孔把轉機頭對準。',
+      note: `螺絲頭穿過 C1 對角 Ø12，座在下框上。下框鋼板按 ${low.frame} mm 估計。螺帽貼著 C2 底面時，牙伸出螺帽底 ${low.proudFlush.toFixed(1)} mm。螺帽落到 C3 槽底時，吃入 ${low.engageDrop.toFixed(1)} mm，尖端在 C3 底面之上 ${Math.abs(low.pastC3).toFixed(1)} mm，不穿出 C3。`,
     },
     {
       where: '齒輪上板與 D1 齒輪底板・加長鎖到 C1',
@@ -321,6 +336,14 @@ export function screwList(p) {
       dir: '由齒輪底板鎖向發電機',
       nut: '無另配螺帽',
       note: '原齒輪組，兩側各兩顆。孔位這次沒有改。',
+    },
+    {
+      where: '不需轉動時鎖住 C3、C2 與 C1（可選）',
+      spec: `盤頭 M5×${BOLT_LOCK}`,
+      qty: 4, nuts: 4,
+      dir: '由 C3 底下往上',
+      nut: 'M5 小螺帽 ×4，在 C1 上面',
+      note: '不需偏航時才用。螺絲頭在 C3 底下，由下往上穿過 C3、C2 和轉盤空隙，小螺帽鎖在 C1 上面，不加大墊片。',
     },
   ];
   const totals = [];
@@ -464,8 +487,16 @@ function squareReach(half, ang) {
   return half / Math.max(c, s, 1e-6);
 }
 
+/** D1 側邊到四角定位孔內緣的空隙。負值表示側邊蓋住孔。 */
+export function lockHoleSideGap(gearWid) {
+  return (LOCK_C - LOCK_DIA / 2) - gearWid / 2;
+}
+
 export function compute(input = {}, opt = {}) {
   const {params: p, warnings} = sanitize(input);
+  if (lockHoleSideGap(p.gearWid) <= 0) {
+    warnings.push(`底板寬 ${p.gearWid} mm 時，D1 側邊會蓋住 C1、C2、C3 四角的 Ø${LOCK_DIA} 定位孔。寬度約 105 mm 以內才讓得出這四個孔。`);
+  }
   const T = p.thickness;
   const OUT = p.tube;
   const INN = OUT - 2 * T;

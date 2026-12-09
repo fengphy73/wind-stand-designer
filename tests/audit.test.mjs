@@ -173,7 +173,8 @@ const gearAt = (x, y) => gearSmall.some(g => Math.hypot((GEAR_FRONT_X - g.x) - x
 ok(studs.every(c => gearAt(c.x, c.y)), '上木板螺柱與下板 55、135 兩站對得上');
 
 const l1c = byId.l1.holes.map(circleInfo).filter(c => Math.abs(c.r - 2.1) < 0.08 && Math.hypot(c.x, c.y) > 30);
-const l2c = byId.l2.holes.slice(1).map(circleInfo);
+const l2Nuts = byId.l2.holes.filter(h => h.length === 6);
+const l2c = l2Nuts.map(circleInfo);
 ok(l1c.length === 4 && l2c.length === 4, `L1 對角孔 ${l1c.length}、L2 六角孔 ${l2c.length}`);
 let boltErr = 0;
 for (const a of l1c) boltErr = Math.max(boltErr, Math.min(...l2c.map(b => Math.hypot(a.x - b.x, a.y - b.y))));
@@ -181,7 +182,7 @@ ok(boltErr < 0.15, `L1 與 L2 要鎖在一起的孔心相差 ${boltErr.toFixed(3
 
 let nutWood = Infinity;
 const nutAfs = [];
-for (const nut of byId.l2.holes.slice(1)) {
+for (const nut of l2Nuts) {
   nutWood = Math.min(nutWood, minDist(nut, byId.l2.holes[0]));
   const c = circleInfo(nut);
   const len = Math.hypot(c.x, c.y) || 1;
@@ -442,7 +443,6 @@ function vertexSpan(poly) {
   }
   return d;
 }
-const l2Nuts = byId.l2.holes.slice(1);
 const nutCorner = Math.min(...l2Nuts.map(vertexSpan));
 let nutEdge = Infinity, nutBetween = Infinity;
 for (const nut of l2Nuts) nutEdge = Math.min(nutEdge, boundaryGap(nut, byId.l2.outline));

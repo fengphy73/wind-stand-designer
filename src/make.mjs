@@ -4,6 +4,7 @@ import {
   HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
   BASE_CORNER_R, BASE_CROSS, baseWindowSize, baseStyleWindows, baseWinLabel,
+  LOCK_DIA, LOCK_C,
 } from './calc.mjs';
 
 export {BASE_CORNER_R};
@@ -323,19 +324,21 @@ function yawPlates(spec) {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
   };
-  // 十字：Ø3 木螺絲導孔，由下往上鎖上框，不沉頭。對角 Ø10 讓下框 M4 從上面穿過。
+  // 十字：C1 是 Ø3 木螺絲導孔。C2、C3 在同一軸開 Ø12，日後起子從下面穿上來再鎖木螺絲。對角 Ø12 讓下框 M4×14 從上面穿過。
   const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 3));
-  const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 10));
+  const access = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 12));
+  const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 12));
   const studs = [];
   const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
   for (const from of STUD_XS) for (const s of [1, -1]) {
     studs.push(circlePts(GEAR_FRONT_X - from, s * yRow, 2.1, 20));
   }
-  const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs], [
+  const lock = () => [1, -1].flatMap(sx => [1, -1].map(sy => circlePts(sx * LOCK_C, sy * LOCK_C, LOCK_DIA / 2, 20)));
+  const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs, ...lock()], [
     {kind: 'text', text: `C1・${deckT} mm`, x: 0, y: S - 8},
     {kind: 'text', text: 'C1 4×M4 鎖齒輪組', x: 0, y: -S + 8},
   ], 'C1');
-  const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2))], [
+  const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...access, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...lock()], [
     {kind: 'text', text: 'C2 鎖下框', x: 0, y: S - 8},
   ], 'C2');
   const socket = tubeSocket(spec.OUT + 0.4, SOCKET_CHAMFER);
@@ -346,7 +349,7 @@ function yawPlates(spec) {
     if (rot < 0) rot += 60;
     return hex(Math.cos(r) * TURN.boltR, Math.sin(r) * TURN.boltR, NUT_AF, rot);
   });
-  const l2 = part('l2', `C3 柱頂板 130×130×${deckT}`, 1, outline, [socket, ...nuts], [
+  const l2 = part('l2', `C3 柱頂板 130×130×${deckT}`, 1, outline, [socket, ...nuts, ...access, ...lock()], [
     {kind: 'text', text: 'C3 方孔接榫', x: 0, y: S - 8},
     {kind: 'text', text: 'C3 平邊朝柱', x: 0, y: -S + 8},
   ], 'C3');
