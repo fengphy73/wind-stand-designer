@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.9', '版本 ' + VERSION);
+ok(VERSION === '1.2.10', '版本 ' + VERSION);
 {
   const low = lowerBolt(d.params);
   ok(BOLT_LOWER === 14 && low.frame === FRAME_STEEL && Math.abs(low.proudFlush - 3) < 0.05 && Math.abs(low.engageDrop - 2.4) < 0.05 && low.pastC3 < 0, `M4×${BOLT_LOWER} 貼著 C2 時伸出螺帽底 ${low.proudFlush.toFixed(1)} mm，螺帽落到槽底吃入 ${low.engageDrop.toFixed(1)} mm，尖端相對 C3 底面 ${low.pastC3.toFixed(1)} mm`);
@@ -49,7 +49,7 @@ ok(GEAR_LAYERS === 2 && d.params.gearPlateT === 5 && d.stack.gearTotal === 10, `
 ok(!d.pending.join('').includes('單層厚') && d.pending.join('').includes('綠孔') && d.pending.join('').includes('待實量確認'), '綠孔仍待實量確認');
 ok(d.deck.len === 130 && d.deck.thick === 7, `轉盤木板 ${d.deck.len}×${d.deck.thick}`);
 ok(d.turnNote.includes('方柱') && d.nutGap.rawGapPoint < 2 && d.nutGap.gapFlat > 3, `螺帽間隙原 ${d.nutGap.rawGapPoint.toFixed(1)}、調整後 ${d.nutGap.gapFlat.toFixed(1)}`);
-ok(d.overhang === 177.5 && d.deck.yawFromFront === 102.5, `懸伸 ${d.overhang}、偏航軸距前緣 ${d.deck.yawFromFront}`);
+ok(d.overhang === 170 && d.deck.yawFromFront === 95 && d.params.tailArm === 360, `懸伸 ${d.overhang}、偏航軸距前緣 ${d.deck.yawFromFront}、尾翼 ${d.params.tailArm}`);
 ok(d.params.base === 440 && d.params.baseT === 7 && d.body0 === 7, `底板 ${d.params.base}×${d.params.baseT}，榫長 ${d.body0}`);
 ok(Math.round(d.params.hubZ) === 507 && Math.abs((d.params.hubZ - d.baseT) - 500) < 0.2, `輪轂絕對高 ${d.params.hubZ}，離底板頂面 ${(d.params.hubZ - d.baseT).toFixed(1)}`);
 ok(d.params.blade === 415 && Math.abs(d.clearance.abovePlate - 50) < 0.2, `葉長 ${d.params.blade}，葉尖離底板頂面 ${d.clearance.abovePlate.toFixed(1)}`);

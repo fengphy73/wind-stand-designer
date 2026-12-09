@@ -415,7 +415,10 @@ ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm
     const best = Math.min(...reds.map(([x, y]) => Math.hypot(x - (GEAR_FRONT_X - c.cx), y - c.cy)));
     coax = Math.max(coax, best);
   }
-  ok(reds.length === 4 && corners.length === 4 && coax < 0.05, `紅孔與 C1 角孔同軸，最大差 ${coax.toFixed(3)} mm`);
+  const wantR = [[40, 55], [40, -55], [150, 55], [150, -55]];
+  ok(reds.length === 4 && corners.length === 4 && coax < 0.05 && wantR.every(([x, y]) => reds.some(([rx, ry]) => Math.hypot(rx - x, ry - y) < 0.05)), `紅孔與 C1 角孔同軸，最大差 ${coax.toFixed(3)} mm，本地 (40/150, ±55)`);
+  const ys65 = d1.outline.filter(p => Math.abs(Math.abs(p[1]) - 65) < 0.02).map(p => p[0]);
+  ok(Math.min(...ys65) === 30 && Math.max(...ys65) === 160, `凸段 x ${Math.min(...ys65)}～${Math.max(...ys65)}`);
   const nuts = up.holes.map(holeR).filter(c => Math.abs(c.r * 2 - 4.4) < 0.08 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
   let flatClear = Infinity, cornerClear = Infinity;
   for (const c of nuts) {
