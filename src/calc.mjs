@@ -1,13 +1,13 @@
-// 風力發電底座支架設計器 v1.2.9 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.10 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.9';
+export const VERSION = '1.2.10';
 
 export const HUB_R = 35;
-export const OVERHANG = 177.5;          // 轉動面到偏航軸
+export const OVERHANG = 170;            // 轉動面到偏航軸。整組偏航頭比 102.5 時往尾端 7.5 mm
 export const ROTOR_X = OVERHANG;         // 轉動面 x
-export const GEAR_FRONT_X = 102.5;       // 齒輪底板前緣（迎風）
+export const GEAR_FRONT_X = 95;          // 齒輪底板前緣（迎風）。偏航軸在 D1 本地 x = 95
 export const ROTOR_AHEAD = 75;           // 轉動面在底板前緣前方
 export const HUB_LEN = 75;               // 加長輪轂（前緣到後端面）
 export const SHAFT_25 = 70;             // 主軸中心在齒輪上板頂面往上
@@ -42,7 +42,7 @@ export const WIRE = {h: 20};
 export const WIRE_WOOD = 3;
 export const WIRE_ABOVE_COLLAR = 1;
 export const TOP_HOLE = 34;
-export const BOOM = {len: 350, wid: 30, thick: 5};
+export const BOOM = {len: 342.5, wid: 30, thick: 5}; // 比 350 短 7.5，尾翼中心仍離偏航軸 360
 export const DECK = 130;                 // 轉盤上下木板邊長
 export const GEAR_EXT = 80;              // 下板往後加長
 export const GEAR_HOLE_XS = [15, 55, 95, 135, 175]; // 待確認

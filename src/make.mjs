@@ -189,7 +189,7 @@ export function laserParts(spec) {
   push(plates.l2);
 
   const boom = boomGeom(spec);
-  push(part('boom', 'D2 尾桿 30×5×350', 1, boom.outline, boom.holes, boom.eng, 'D2'));
+  push(part('boom', `D2 尾桿 30×5×${BOOM.len}`, 1, boom.outline, boom.holes, boom.eng, 'D2'));
 
   const gear = gearCorrection(spec);
   push(part('gear-lower', 'D1 齒輪底板・加長 270×5', 1, gear.outline, gear.holes, [
@@ -347,14 +347,14 @@ function tubeSocket(side, chamfer) {
 }
 
 export function gearCorrection(spec) {
-  // 本地座標：x 從前緣起，y 以中線為 0。凸段對齊 C1：世界 x = 102.5 − 本地 x，C1 在本地 x 37.5～167.5、y ±65。
-  const tab0 = 37.5, tab1 = 167.5;
+  // 本地座標：x 從前緣起，y 以中線為 0。偏航軸在本地 x = 95。凸段 x 30～160、y ±65，對齊 C1。
+  const tab0 = 30, tab1 = 160;
   const outline = ccw([
     [0, -50], [tab0, -50], [tab0, -65], [tab1, -65], [tab1, -50], [210, -50], [210, -25], [270, -25],
     [270, 25], [210, 25], [210, 50], [tab1, 50], [tab1, 65], [tab0, 65], [tab0, 50], [0, 50],
   ]);
-  // 窗口中段跟著凸段後移 7.5，仍長 90，才罩住 C1 的十字螺帽和對角 Ø12。斜切 Δx 20、Δy 16（指定的 y ±30 到 ±46）。
-  const mid0 = 57.5, mid1 = 147.5;
+  // 窗口中段 x 50～140、y ±46，長 90。斜切在 x 30～50 與 140～160，Δy 16（y ±30 到 ±46）。
+  const mid0 = 50, mid1 = 140;
   const win = ccw([
     [5, -30], [mid0 - 20, -30], [mid0, -46], [mid1, -46], [mid1 + 20, -30], [185, -30],
     [185, 30], [mid1 + 20, 30], [mid1, 46], [mid0, 46], [mid0 - 20, 30], [5, 30],
@@ -846,7 +846,7 @@ export function buildLaserSolids(M, spec) {
     placed.delete();
   }
 
-  // 下層板固定在方柱上。本地 x 迎風為 0，世界 x = 102.5 - 本地 x。
+  // 下層板固定在方柱上。本地 x 迎風為 0，世界 x = 95 - 本地 x。
   const lay = (src, z0, yaw, name, h) => {
     if (!src) return;
     solids.push({id: src.id, name, yaw, solid: extrude(M, [src.outline, ...src.holes], h || T).translate([0, 0, z0])});
