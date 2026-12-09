@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.10 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.11 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.10';
+export const VERSION = '1.2.11';
 
 export const HUB_R = 35;
 export const OVERHANG = 170;            // 轉動面到偏航軸。整組偏航頭比 102.5 時往尾端 7.5 mm
@@ -87,6 +87,7 @@ export const DEFAULTS = {
   gear: '25',
   tailLen: 220,
   tailH: 125,
+  tailThick: 5,
   tailArm: 360,
   density: 0.65,
   hubZ: 507,
@@ -117,6 +118,7 @@ export const LIMITS = {
   blade: [200, 450],
   tailLen: [80, 340],
   tailH: [40, 220],
+  tailThick: [2, 8],
   tailArm: [180, 460],
   density: [0.40, 0.95],
   hubZ: [300, 700],
@@ -138,7 +140,7 @@ export const LIMITS = {
 export const LABELS = {
   thickness: '板厚', slotFit: '榫孔寬', tube: '方管邊長', diaphragms: 'B4 隔板片數',
   base: 'A1 底板邊長', baseT: 'A1 底板厚度', blade: '葉片長度', gear: '齒輪組', tailLen: '尾翼長度', tailH: '尾翼高度',
-  tailArm: '尾翼中心距偏航軸', density: '夾板密度', hubZ: '輪轂中心高', shaftD: '主軸六角對角',
+  tailThick: '尾翼板厚', tailArm: '尾翼中心距偏航軸', density: '夾板密度', hubZ: '輪轂中心高', shaftD: '主軸六角對角',
   deckT: '轉盤木板厚', shaftAbove: '主軸離底板頂面', gearWid: '齒輪底板寬',
   gearPlateT: '齒輪底板單層厚', gearEdge: '齒輪孔距長邊', gearHoleD: '齒輪孔徑',
   gearInnerL: '下板內框長', gearInnerW: '下板內框寬',
@@ -468,6 +470,7 @@ export function sanitize(input = {}) {
   p.shaftD = round1(p.shaftD);
   p.tailLen = round1(p.tailLen);
   p.tailH = round1(p.tailH);
+  p.tailThick = round1(p.tailThick);
   p.tailArm = round1(p.tailArm);
   p.sheet7W = round1(p.sheet7W);
   p.sheet7H = round1(p.sheet7H);
@@ -501,8 +504,38 @@ export function lockHoleSideGap(gearWid) {
   return (LOCK_C - LOCK_DIA / 2) - gearWid / 2;
 }
 
+/** D2 尾端到偏航軸的距離。尾端在世界 x = 頸部 − 尾桿長。 */
+export function boomTailReach() {
+  const neckX = GEAR_FRONT_X - (GEAR_PLATE.len + 20);
+  return round1(Math.abs(neckX - BOOM.len));
+}
+
+/** 尾翼槽。寬 = 板厚 + 0.2。長 = 尾端離軸 − 尾翼中心距 + 半個尾翼長。兩側木條不得少於 WIRE_WOOD。 */
+export function tailSlot(p) {
+  const widthReq = round1(p.tailThick + 0.2);
+  const lengthReq = round1(boomTailReach() - p.tailArm + p.tailLen / 2);
+  const maxWidth = round1(BOOM.wid - 2 * WIRE_WOOD);
+  const width = round1(Math.min(widthReq, Math.max(0.2, maxWidth)));
+  const holeOuter = 50 + 2.1;
+  const minInner = round1(holeOuter + WIRE_WOOD);
+  const innerReq = round1(BOOM.len - lengthReq);
+  const inner = round1(Math.min(BOOM.len - 1, Math.max(innerReq, minInner)));
+  const length = round1(BOOM.len - inner);
+  const side = round1((BOOM.wid - width) / 2);
+  const toHole = round1(inner - holeOuter);
+  return {
+    widthReq, lengthReq, width, length, side, inner, toHole,
+    reach: boomTailReach(),
+    widthLimited: widthReq > maxWidth + 0.01,
+    lengthLimited: innerReq < minInner - 0.01,
+  };
+}
+
 export function compute(input = {}, opt = {}) {
   const {params: p, warnings} = sanitize(input);
+  const slot = tailSlot(p);
+  if (slot.widthLimited) warnings.push(`尾翼板厚 ${p.tailThick} mm 會讓槽兩側木條少於 ${WIRE_WOOD} mm。槽寬已限制成 ${slot.width} mm。`);
+  if (slot.lengthLimited) warnings.push(`這個尾翼長度與中心距會讓槽內端離接 D1 的孔不到 ${WIRE_WOOD} mm。槽長已限制成 ${slot.length} mm。`);
   const T = p.thickness;
   const OUT = p.tube;
   const INN = OUT - 2 * T;
@@ -682,7 +715,7 @@ export function compute(input = {}, opt = {}) {
     legacy, zGearTop, zUpperTop, zUpperBot, zLowerTop: zT, zLowerBot: legacy ? colTop : st.zL2Bot,
     topTenon, stack: st, nutGap: gap, l2Clearance: l2wood,
     deck: {len: DECK, wid: DECK, thick: legacy ? T : p.deckT, yawFromFront: GEAR_FRONT_X, holes: 4, opening: {w: 8, h: 20}, turnDeg: TURN_DEG},
-    turnNote, overhang: OVERHANG, pending: [
+    turnNote, overhang: OVERHANG, tailSlot: slot, pending: [
       '齒輪上板真實孔位還沒量。D1 綠孔暫用 (15/175, ±40)、Ø5，待實量確認',
       'KFL08 孔距 37 或 36、兩顆相距 90、軸承盒 70×70（只在軸承轉軸版）',
       '上框鋼板厚度與上下框空隙是估計值，拿到轉盤後請量測確認',

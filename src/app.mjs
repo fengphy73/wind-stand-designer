@@ -107,6 +107,7 @@ const FIELDS = [
   ['尾翼', [
     ['tailLen', '尾翼長度', 'mm', 1],
     ['tailH', '尾翼高度', 'mm', 1],
+    ['tailThick', '尾翼板厚', 'mm', 0.5],
     ['tailArm', '尾翼中心距偏航軸', 'mm', 1],
   ]],
 ];
@@ -312,8 +313,9 @@ function paint2d() {
   $('#bom').innerHTML = `<table><thead><tr><th>項目</th><th>估重 g</th><th>說明</th></tr></thead><tbody>${woodRows}
     <tr><td>上半部（齒輪、葉片、尾、C2）</td><td>${spec.upper}</td><td>沿用方案 D，不隨葉長增減</td></tr>
     <tr><td>合計</td><td>${Math.round(spec.totalMass)}</td><td>4 m/s 安全係數 ${sf4.toFixed(2)}</td></tr>
+    <tr><td>D4 尾翼</td><td>—</td><td>手切，不進雷切。${state.tailLen}×${state.tailH}×${state.tailThick} mm，可用塑膠瓦楞板或其他薄板。</td></tr>
     </tbody></table>
-    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×${BOOM.len}、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。</p>`;
+    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×${BOOM.len}、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。D4 尾翼不在板上。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。</p>`;
   const screws = screwList(spec.params);
   const screwRows = screws.rows.map(r => `<tr><td>${r.where}</td><td>${r.spec}</td><td>${r.qty}</td><td>${r.dir}</td><td>${r.nut}</td><td>${r.note}</td></tr>`).join('');
   const screwTotals = screws.totals.map(t => `<tr><td>${t.spec}</td><td>${t.qty} 顆</td><td>${t.nuts ? t.nuts + ' 顆' : '無'}</td></tr>`).join('');
@@ -428,7 +430,7 @@ function addSchematic() {
     blade.position.set(ROTOR_X, radial.y * (HUB_R + len / 2), p.hubZ + radial.z * (HUB_R + len / 2));
     yawG.add(blade);
   }
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(p.tailLen, 4, p.tailH), new THREE.MeshStandardMaterial({color: 0xe09a3e, transparent: true, opacity: 0.92}));
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(p.tailLen, p.tailThick, p.tailH), new THREE.MeshStandardMaterial({color: 0xe09a3e, transparent: true, opacity: 0.92}));
   fin.position.set(-p.tailArm, 0, (spec.tailTop + spec.tailBot) / 2);
   yawG.add(fin);
   addScrews();

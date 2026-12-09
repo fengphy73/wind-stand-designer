@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
 import {
   compute, BOOM, GEAR_FRONT_X, GEAR_PLATE, TURN, DIA_TENON_W, COL_TENON_W,
-  NUT_AF, GUSSET_H, l2Clearance,
+  NUT_AF, GUSSET_H, l2Clearance, tailSlot, boomTailReach, WIRE_WOOD,
 } from '../src/calc.mjs';
 import {
   laserParts, laserSvgs, gearCorrectionSvg, layoutSheets, sheetBounds, wallHoles, buildLaserSolids,
@@ -146,11 +146,22 @@ const studs = byId.upper.holes.map(circleInfo).filter(c => Math.hypot(c.x - 47.5
 ok(studs.length === 0, 'C1 不再有舊的 M4×22 孔');
 
 const boomH = byId.boom.holes.map(circleInfo).sort((a, b) => a.x - b.x);
-const pitches = [boomH[1].x - boomH[0].x, boomH[3].x - boomH[2].x];
-ok(Math.abs(pitches[0] - 30) < 0.05 && Math.abs(pitches[1] - 30) < 0.05, `尾桿兩端孔距 ${pitches.map(v => v.toFixed(2)).join('、')} mm`);
-ok(Math.abs(boomH[0].x - 20) < 0.05 && Math.abs(boomH[1].x - 50) < 0.05 && Math.abs(boomH[2].x - (BOOM.len - 50)) < 0.05 && Math.abs(boomH[3].x - (BOOM.len - 20)) < 0.05, `尾桿孔心 ${boomH.map(c => c.x.toFixed(1)).join('、')}`);
+ok(boomH.length === 2 && Math.abs((boomH[1].x - boomH[0].x) - 30) < 0.05, `尾桿只剩接 D1 的 2 孔，孔距 ${(boomH.length === 2 ? boomH[1].x - boomH[0].x : 0).toFixed(2)} mm`);
+ok(Math.abs(boomH[0].x - 20) < 0.05 && Math.abs(boomH[1].x - 50) < 0.05, `尾桿孔心 ${boomH.map(c => c.x.toFixed(1)).join('、')}`);
 const boomEdge = Math.min(...boomH.map(c => edgeClear([c.x, c.y], c.r, byId.boom.outline)));
 ok(boomEdge > 3, `尾桿孔離邊緣最近 ${boomEdge.toFixed(2)} mm`);
+const slot = spec.tailSlot;
+ok(Math.abs(slot.length - 207.5) < 0.05 && Math.abs(slot.width - 5.2) < 0.05 && Math.abs(slot.side - 12.4) < 0.05 && slot.side >= WIRE_WOOD && slot.toHole >= WIRE_WOOD, `槽長 ${slot.length} 槽寬 ${slot.width} 兩側木條 ${slot.side} 離 D1 孔 ${slot.toHole}`);
+const notch = byId.boom.outline.filter(p => Math.abs(Math.abs(p[1]) - slot.width / 2) < 0.05);
+ok(notch.some(p => Math.abs(p[0] - slot.inner) < 0.05) && notch.some(p => Math.abs(p[0] - BOOM.len) < 0.05), '外形上有從尾端開口的槽');
+const moved = compute({tailLen: 240, tailThick: 3});
+const expectLen = boomTailReach() - moved.params.tailArm + moved.params.tailLen / 2;
+ok(Math.abs(moved.tailSlot.length - expectLen) < 0.05 && Math.abs(moved.tailSlot.width - 3.2) < 0.05 && !moved.tailSlot.lengthLimited, `改參數後槽長 ${moved.tailSlot.length} 槽寬 ${moved.tailSlot.width}`);
+const tooLong = compute({tailArm: 180, tailLen: 340});
+ok(tooLong.tailSlot.lengthLimited && tooLong.warnings.some(w => w.includes('槽內端')), `過長的槽會限制並警告：${tooLong.warnings.find(w => w.includes('槽')) || '沒有'}`);
+const neckForTail = GEAR_FRONT_X - (GEAR_PLATE.len + 20);
+const innerWorld = neckForTail - slot.inner;
+ok(Math.abs(innerWorld - (-spec.params.tailArm + spec.params.tailLen / 2)) < 0.05 && spec.params.tailArm === 360, `槽內端在 ${innerWorld.toFixed(1)}，尾翼中心離軸 ${spec.params.tailArm}`);
 const boomLabels = byId.boom.eng.map(e => e.text);
 ok(boomLabels.some(t => t.includes('接下板')) && boomLabels.some(t => t.includes('接尾翼')), `尾桿刻字 ${boomLabels.join('、')}`);
 
@@ -435,7 +446,7 @@ const g7 = lay.groups.find(g => g.thick === 7);
 console.log(`量測 5mm ${g5.sheets.length} 張 ${g5.w}×${g5.h} 零件 ${g5.sheets[0].items.length} 利用率 ${(g5.sheets[0].util * 100).toFixed(1)}%`);
 console.log(`量測 7mm ${g7.sheets.length} 張 ${g7.w}×${g7.h} 零件 ${g7.sheets[0].items.length} 利用率 ${(g7.sheets[0].util * 100).toFixed(1)}%`);
 console.log(`量測 沙袋框離孔 ${bagDist.toFixed(2)} mm、離板邊 ${edgeGap.toFixed(2)} mm`);
-console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${pitches.map(v => v.toFixed(2)).join('/')} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm`);
+console.log(`量測 尾桿孔 ${boomH.map(c => c.x.toFixed(1)).join('/')} 孔距 ${(boomH[1].x - boomH[0].x).toFixed(2)} 離邊緣 ${boomEdge.toFixed(2)} mm 與下板孔差 ${mateErr.toFixed(3)} mm 槽長 ${slot.length} 槽寬 ${slot.width}`);
 console.log(`量測 下板凸耳孔離邊緣 ${lugEdge.toFixed(2)} mm`);
 function vertexSpan(poly) {
   let d = 0;

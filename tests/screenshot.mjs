@@ -35,7 +35,7 @@ try {
   const laserTitle = await page.$eval('#laser-title', el => el.textContent);
   const heading = await page.$eval('header h1', el => el.textContent);
   await (await page.$('header')).screenshot({path: `${outDir}/00-header.png`});
-  ok(heading.includes('v1.2.10'), '頁首版本 ' + heading);
+  ok(heading.includes('v1.2.11'), '頁首版本 ' + heading);
   ok(text.includes('出線孔') && text.includes('A3') && text.includes('對邊 7.6') && text.includes('10.05'), '摘要寫出出線孔與六角孔');
   ok(!text.includes('執行長') && !laserTitle.includes('執行長'), '頁面沒有不該出現的稱呼');
   ok(laserTitle.includes('7 mm 900×450 mm 共 1 張') && laserTitle.includes('5 mm 600×450 mm 共 1 張'), '排版標題 ' + laserTitle);

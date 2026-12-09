@@ -4,7 +4,7 @@ import {
   HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
   BASE_CORNER_R, BASE_CROSS, baseWindowSize, baseStyleWindows, baseWinLabel,
-  LOCK_DIA, LOCK_C,
+  LOCK_DIA, LOCK_C, tailSlot, round1,
 } from './calc.mjs';
 
 export {BASE_CORNER_R};
@@ -369,16 +369,22 @@ export function gearCorrection(spec) {
   return {outline, holes, guides, L: 270, W: 130, pending: true};
 }
 
-function boomGeom() {
-  const outline = rect(0, -BOOM.wid / 2, BOOM.len, BOOM.wid / 2);
+function boomGeom(spec) {
+  const slot = tailSlot(spec.params);
+  const y = BOOM.wid / 2;
+  const half = slot.width / 2;
+  const inner = slot.inner;
+  const outline = ccw([
+    [0, -y], [BOOM.len, -y], [BOOM.len, -half], [inner, -half],
+    [inner, half], [BOOM.len, half], [BOOM.len, y], [0, y],
+  ]);
   const near = [20, 50];
-  const far = [BOOM.len - 50, BOOM.len - 20];
-  const holes = [...near, ...far].map(x => circlePts(x, 0, 2.1, 20));
+  const holes = near.map(x => circlePts(x, 0, 2.1, 20));
   const eng = [
     {kind: 'text', text: 'D2 接下板', x: (near[0] + near[1]) / 2, y: 8},
-    {kind: 'text', text: 'D2 接尾翼', x: (far[0] + far[1]) / 2, y: 8},
+    {kind: 'text', text: 'D2 接尾翼', x: round1((inner + BOOM.len) / 2), y: round1((half + y) / 2 - 1.2)},
   ];
-  return {outline, holes, eng};
+  return {outline, holes, eng, slot};
 }
 
 function part(id, name, count, outline, holes, eng, short) {
