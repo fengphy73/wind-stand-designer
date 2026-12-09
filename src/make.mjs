@@ -300,19 +300,9 @@ function sandbagMarks(half, tenonOuter) {
     {kind: 'rect', x: stop, y: x0, w: depth, h: width, label: '沙袋'},
   ];
 }
-/** Ø20 圓孔和左側 20×8 長槽合成一個外框，中間不再留一段空切線。 */
+/** C1、C2 的穿線孔。圓心在板中心，Ø20 正圓，兩片用同一組點，上下對齊。 */
 export function wireOpening() {
-  const r = 10, y = 4, xSlot = -28;
-  const xHit = -Math.sqrt(r * r - y * y);
-  const a0 = Math.atan2(y, xHit);
-  const a1 = Math.atan2(-y, xHit);
-  const pts = [[xSlot, -y], [xSlot, y], [xHit, y]];
-  const n = 36;
-  for (let i = 1; i <= n; i++) {
-    const a = a0 + (a1 - a0) * (i / n);
-    pts.push([r * Math.cos(a), r * Math.sin(a)]);
-  }
-  return ccw(pts);
+  return circlePts(0, 0, 10, 48);
 }
 
 function yawPlates(spec) {

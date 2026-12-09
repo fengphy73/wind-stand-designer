@@ -119,7 +119,7 @@ function polyGap(a, b) {
   const diags = classified.filter(c => c.round && Math.abs(c.r * 2 - 12) < 0.08 && Math.abs(c.rad - TURN.boltR) < 1);
   const studs = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12);
   const pilots = classified.filter(c => c.round && Math.abs(c.r * 2 - 3) < 0.08);
-  const wires = classified.filter(c => !c.round);
+  const wires = classified.filter(c => c.round && Math.abs(c.r * 2 - 20) < 0.15 && Math.hypot(c.cx, c.cy) < 0.2);
   let toStud = Infinity, toPilot = Infinity, toWire = Infinity, toEdge = Infinity, toMate = Infinity;
   for (const d of diags) {
     for (const s of studs) toStud = Math.min(toStud, polyGap(d.h, s.h));
@@ -200,7 +200,7 @@ function polyGap(a, b) {
   const c3all = byId.l2.holes.map(info);
   const c2edge = Math.min(...c2h.map(h => polyGap(h.h, byId.l1.outline)));
   const c3edge = Math.min(...c3h.map(h => polyGap(h.h, byId.l2.outline)));
-  const c2wire = gapTo(c2h, c2all.filter(c => !c.round));
+  const c2wire = gapTo(c2h, c2all.filter(c => c.round && Math.abs(c.r * 2 - 20) < 0.15 && Math.hypot(c.cx, c.cy) < 0.2));
   const c2diag = gapTo(c2h, c2all.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12));
   const c2lock = gapTo(c2h, c2all.filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.2 && Math.abs(Math.abs(c.cy) - 55) < 0.2));
   const c3lock = gapTo(c3h, c3all.filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.2 && Math.abs(Math.abs(c.cy) - 55) < 0.2));
@@ -214,11 +214,32 @@ function polyGap(a, b) {
     const inward = Math.min(...h.h.map(p => Math.hypot(p[0], p[1])));
     overlap = Math.max(overlap, edgeR - inward);
   }
-  ok(c2h.length === 4 && c3h.length === 4 && coax < 0.05 && Math.abs(c2edge - 18) < 0.15 && Math.abs(c2wire - 7) < 0.2 && Math.abs(c2diag - 23.3) < 0.2 && Math.abs(c3edge - 18) < 0.15 && Math.abs(c3socket - 9.8) < 0.2 && Math.abs(c3hex - 21.4) < 0.3 && Math.abs(c2lock - 48.2) < 0.3, `十字 Ø12：C2 離板邊 ${c2edge.toFixed(2)} 離出線 ${c2wire.toFixed(2)} 離 Ø4.2 ${c2diag.toFixed(2)}；C3 離板邊 ${c3edge.toFixed(2)} 離方孔 ${c3socket.toFixed(2)} 離六角 ${c3hex.toFixed(2)}；離定位孔 ${c2lock.toFixed(2)}／${c3lock.toFixed(2)}`);
+  ok(c2h.length === 4 && c3h.length === 4 && coax < 0.05 && Math.abs(c2edge - 18) < 0.15 && Math.abs(c2wire - 25) < 0.3 && Math.abs(c2diag - 23.3) < 0.2 && Math.abs(c3edge - 18) < 0.15 && Math.abs(c3socket - 9.8) < 0.2 && Math.abs(c3hex - 21.4) < 0.3 && Math.abs(c2lock - 48.2) < 0.3, `十字 Ø12：C2 離板邊 ${c2edge.toFixed(2)} 離穿線孔 ${c2wire.toFixed(2)} 離 Ø4.2 ${c2diag.toFixed(2)}；C3 離板邊 ${c3edge.toFixed(2)} 離方孔 ${c3socket.toFixed(2)} 離六角 ${c3hex.toFixed(2)}；離定位孔 ${c2lock.toFixed(2)}／${c3lock.toFixed(2)}`);
   console.log(`量測 十字 Ø12 與 C1 Ø3 同軸差 ${coax.toFixed(3)} mm`);
-  console.log(`量測 C2 孔邊到板邊 ${c2edge.toFixed(2)}、出線孔 ${c2wire.toFixed(2)}、Ø4.2 ${c2diag.toFixed(2)}、定位孔 ${c2lock.toFixed(2)}`);
+  console.log(`量測 C2 孔邊到板邊 ${c2edge.toFixed(2)}、穿線孔 ${c2wire.toFixed(2)}、Ø4.2 ${c2diag.toFixed(2)}、定位孔 ${c2lock.toFixed(2)}`);
   console.log(`量測 C3 孔邊到板邊 ${c3edge.toFixed(2)}、方孔 ${c3socket.toFixed(2)}、六角槽 ${c3hex.toFixed(2)}、定位孔 ${c3lock.toFixed(2)}`);
   console.log(`量測 下框 71 mm、與上框錯 45°，十字方向外緣在半徑 ${edgeR.toFixed(2)}；Ø12 內緣伸進框邊 ${overlap.toFixed(2)} mm`);
+}
+{
+  const info = h => {
+    let cx = 0, cy = 0;
+    for (const p of h) { cx += p[0]; cy += p[1]; }
+    cx /= h.length; cy /= h.length;
+    const rs = h.map(p => Math.hypot(p[0] - cx, p[1] - cy));
+    return {h, cx, cy, r: rs.reduce((a, b) => a + b, 0) / rs.length, rmin: Math.min(...rs), rmax: Math.max(...rs)};
+  };
+  const parts = laserParts(spec);
+  const wires = ['upper', 'l1'].map(id => {
+    const part = parts.find(p => p.id === id);
+    const holes = part.holes.map(info);
+    const w = holes.find(c => Math.hypot(c.cx, c.cy) < 1 && Math.abs(c.r * 2 - 20) < 0.3);
+    let near = polyGap(w.h, part.outline);
+    for (const o of holes) if (o !== w) near = Math.min(near, polyGap(w.h, o.h));
+    return {id, w, near};
+  });
+  const [a, b] = wires;
+  ok(wires.every(x => x.w && Math.abs(x.w.r * 2 - 20) < 0.05 && Math.hypot(x.w.cx, x.w.cy) < 0.05 && x.w.rmax - x.w.rmin < 0.05) && Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy) < 0.02, `穿線孔 C1 Ø${(a.w.r * 2).toFixed(2)}、C2 Ø${(b.w.r * 2).toFixed(2)}，圓心差 ${Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy).toFixed(3)}`);
+  console.log(`量測 穿線孔 C1 Ø${(a.w.r * 2).toFixed(2)} 圓心 (${a.w.cx.toFixed(2)}, ${a.w.cy.toFixed(2)}) 最近 ${a.near.toFixed(2)} mm；C2 Ø${(b.w.r * 2).toFixed(2)} 圓心 (${b.w.cx.toFixed(2)}, ${b.w.cy.toFixed(2)}) 最近 ${b.near.toFixed(2)} mm`);
 }
 const halfB = spec.params.base / 2;
 const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
