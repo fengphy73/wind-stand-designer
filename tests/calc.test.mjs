@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.8', '版本 ' + VERSION);
+ok(VERSION === '1.2.9', '版本 ' + VERSION);
 {
   const low = lowerBolt(d.params);
   ok(BOLT_LOWER === 14 && low.frame === FRAME_STEEL && Math.abs(low.proudFlush - 3) < 0.05 && Math.abs(low.engageDrop - 2.4) < 0.05 && low.pastC3 < 0, `M4×${BOLT_LOWER} 貼著 C2 時伸出螺帽底 ${low.proudFlush.toFixed(1)} mm，螺帽落到槽底吃入 ${low.engageDrop.toFixed(1)} mm，尖端相對 C3 底面 ${low.pastC3.toFixed(1)} mm`);

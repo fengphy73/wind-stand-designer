@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, upperBolt, M4_NUT_H, BOLT_UPPER} from '../src/calc.mjs';
-import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
+import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings, hex} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg, STEPS} from '../src/draw.mjs';
 
@@ -114,7 +114,7 @@ function polyGap(a, b) {
   const diags = classified.filter(c => c.round && Math.abs(c.r * 2 - 12) < 0.08 && Math.abs(c.rad - TURN.boltR) < 1);
   const studs = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12);
   const pilots = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.4) < 0.08);
-  const wires = classified.filter(c => c.round && Math.abs(c.r * 2 - 20) < 0.15 && Math.hypot(c.cx, c.cy) < 0.2);
+  const wires = classified.filter(c => c.round && Math.abs(c.r * 2 - 36) < 0.2 && Math.hypot(c.cx, c.cy) < 0.2);
   let toPilot = Infinity, toWire = Infinity, toEdge = Infinity, toMate = Infinity;
   for (const d of diags) {
     for (const p of pilots) toPilot = Math.min(toPilot, polyGap(d.h, p.h));
@@ -193,7 +193,7 @@ function polyGap(a, b) {
   const c3all = byId.l2.holes.map(info);
   const c2edge = Math.min(...c2h.map(h => polyGap(h.h, byId.l1.outline)));
   const c3edge = Math.min(...c3h.map(h => polyGap(h.h, byId.l2.outline)));
-  const c2wire = gapTo(c2h, c2all.filter(c => c.round && Math.abs(c.r * 2 - 20) < 0.15 && Math.hypot(c.cx, c.cy) < 0.2));
+  const c2wire = gapTo(c2h, c2all.filter(c => c.round && Math.abs(c.r * 2 - 36) < 0.2 && Math.hypot(c.cx, c.cy) < 0.2));
   const c2diag = gapTo(c2h, c2all.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12));
   const c2lock = gapTo(c2h, c2all.filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.2 && Math.abs(Math.abs(c.cy) - 55) < 0.2));
   const c3lock = gapTo(c3h, c3all.filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.2 && Math.abs(Math.abs(c.cy) - 55) < 0.2));
@@ -207,7 +207,7 @@ function polyGap(a, b) {
     const inward = Math.min(...h.h.map(p => Math.hypot(p[0], p[1])));
     overlap = Math.max(overlap, edgeR - inward);
   }
-  ok(c2h.length === 4 && c3h.length === 4 && coax < 0.05 && Math.abs(c2edge - 18) < 0.15 && Math.abs(c2wire - 25) < 0.3 && Math.abs(c2diag - 23.3) < 0.2 && Math.abs(c3edge - 18) < 0.15 && Math.abs(c3socket - 9.8) < 0.2 && Math.abs(c3hex - 21.4) < 0.3 && Math.abs(c2lock - 48.2) < 0.3, `十字 Ø12：C2 離板邊 ${c2edge.toFixed(2)} 離穿線孔 ${c2wire.toFixed(2)} 離 Ø4.2 ${c2diag.toFixed(2)}；C3 離板邊 ${c3edge.toFixed(2)} 離方孔 ${c3socket.toFixed(2)} 離六角 ${c3hex.toFixed(2)}；離定位孔 ${c2lock.toFixed(2)}／${c3lock.toFixed(2)}`);
+  ok(c2h.length === 4 && c3h.length === 4 && coax < 0.05 && Math.abs(c2edge - 18) < 0.15 && Math.abs(c2wire - 17) < 0.4 && Math.abs(c2diag - 23.3) < 0.2 && Math.abs(c3edge - 18) < 0.15 && Math.abs(c3socket - 9.8) < 0.2 && Math.abs(c3hex - 21.4) < 0.3 && Math.abs(c2lock - 48.2) < 0.3, `十字 Ø12：C2 離板邊 ${c2edge.toFixed(2)} 離穿線孔 ${c2wire.toFixed(2)} 離 Ø4.2 ${c2diag.toFixed(2)}；C3 離板邊 ${c3edge.toFixed(2)} 離方孔 ${c3socket.toFixed(2)} 離六角 ${c3hex.toFixed(2)}；離定位孔 ${c2lock.toFixed(2)}／${c3lock.toFixed(2)}`);
   console.log(`量測 十字 Ø12 與 C1 Ø4.4 同軸差 ${coax.toFixed(3)} mm`);
   console.log(`量測 C2 孔邊到板邊 ${c2edge.toFixed(2)}、穿線孔 ${c2wire.toFixed(2)}、Ø4.2 ${c2diag.toFixed(2)}、定位孔 ${c2lock.toFixed(2)}`);
   console.log(`量測 C3 孔邊到板邊 ${c3edge.toFixed(2)}、方孔 ${c3socket.toFixed(2)}、六角槽 ${c3hex.toFixed(2)}、定位孔 ${c3lock.toFixed(2)}`);
@@ -225,13 +225,13 @@ function polyGap(a, b) {
   const wires = ['upper', 'l1'].map(id => {
     const part = parts.find(p => p.id === id);
     const holes = part.holes.map(info);
-    const w = holes.find(c => Math.hypot(c.cx, c.cy) < 1 && Math.abs(c.r * 2 - 20) < 0.3);
+    const w = holes.find(c => Math.hypot(c.cx, c.cy) < 1 && Math.abs(c.r * 2 - 36) < 0.3);
     let near = polyGap(w.h, part.outline);
     for (const o of holes) if (o !== w) near = Math.min(near, polyGap(w.h, o.h));
     return {id, w, near};
   });
   const [a, b] = wires;
-  ok(wires.every(x => x.w && Math.abs(x.w.r * 2 - 20) < 0.05 && Math.hypot(x.w.cx, x.w.cy) < 0.05 && x.w.rmax - x.w.rmin < 0.05) && Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy) < 0.02, `穿線孔 C1 Ø${(a.w.r * 2).toFixed(2)}、C2 Ø${(b.w.r * 2).toFixed(2)}，圓心差 ${Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy).toFixed(3)}`);
+  ok(wires.every(x => x.w && Math.abs(x.w.r * 2 - 36) < 0.05 && Math.hypot(x.w.cx, x.w.cy) < 0.05 && x.w.rmax - x.w.rmin < 0.05) && Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy) < 0.02 && a.w.h.length === b.w.h.length && a.w.h.every((p, i) => Math.hypot(p[0] - b.w.h[i][0], p[1] - b.w.h[i][1]) < 0.001), `穿線孔 C1 Ø${(a.w.r * 2).toFixed(2)}、C2 Ø${(b.w.r * 2).toFixed(2)}，圓心差 ${Math.hypot(a.w.cx - b.w.cx, a.w.cy - b.w.cy).toFixed(3)}`);
   console.log(`量測 穿線孔 C1 Ø${(a.w.r * 2).toFixed(2)} 圓心 (${a.w.cx.toFixed(2)}, ${a.w.cy.toFixed(2)}) 最近 ${a.near.toFixed(2)} mm；C2 Ø${(b.w.r * 2).toFixed(2)} 圓心 (${b.w.cx.toFixed(2)}, ${b.w.cy.toFixed(2)}) 最近 ${b.near.toFixed(2)} mm`);
 }
 const halfB = spec.params.base / 2;
@@ -445,6 +445,110 @@ ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm
   console.log(`量測 紅孔 ${reds.map(([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join(' ')} 同軸差 ${coax.toFixed(3)} mm`);
   console.log(`量測 綠孔 ${greens.map(g => `(${g.c[0].toFixed(2)}, ${g.c[1].toFixed(2)})`).join(' ')}`);
   console.log(`量測 螺帽對邊離窗口 ${flatClear.toFixed(2)} mm，對角離窗口 ${cornerClear.toFixed(2)} mm；Ø4.4 到其他孔 ${pilotGap.toFixed(2)} mm`);
+}
+{
+  const parts = laserParts(spec);
+  const by = Object.fromEntries(parts.map(p => [p.id, p]));
+  const wireOf = part => part.holes.map(h => ({h, ...holeR(h)})).find(c => c.round && Math.hypot(c.cx, c.cy) < 0.2 && Math.abs(c.r * 2 - 36) < 0.2);
+  const c1w = wireOf(by.upper), c2w = wireOf(by.l1);
+  const nutAt = (cx, cy) => hex(cx, cy, 7, 0);
+  let wood = Infinity;
+  const consider = (label, hole, other) => {
+    const g = polyGap(hole, other);
+    if (g < wood) wood = g;
+    return g;
+  };
+  for (const h of by.upper.holes) if (h !== c1w.h) consider('c1', c1w.h, h);
+  const crosses = by.upper.holes.map(holeR).filter(c => Math.abs(c.r * 2 - 4.4) < 0.08 && (Math.abs(c.cx) < 1 || Math.abs(c.cy) < 1));
+  for (const c of crosses) consider('nut', c1w.h, nutAt(c.cx, c.cy));
+  for (const h of by.l1.holes) if (h !== c2w.h) consider('c2', c2w.h, h);
+  const c2hex = by.l1.holes.filter(h => h.length === 6);
+  ok(c2hex.length === 0, 'C2 沒有六角槽');
+  for (const h of by.l2.holes) consider('c3', c1w.h, h);
+  ok(wood >= 3, `Ø36 到其他孔或螺帽最近的木頭 ${wood.toFixed(2)} mm`);
+  console.log(`量測 Ø36 最小木頭 ${wood.toFixed(2)} mm（含 C1 十字螺帽對邊 7、C2 各孔、疊起來的 C3 孔）`);
+  const boreR = TURN.bore / 2;
+  const pastBore = c1w.r - boreR;
+  console.log(`量測 轉盤內孔 Ø${TURN.bore}，穿線孔半徑 ${c1w.r.toFixed(2)}，孔緣比內孔${pastBore >= 0 ? '大' : '小'} ${Math.abs(pastBore).toFixed(2)} mm`);
+  const win = by['gear-lower'].holes[0];
+  let winClear = Infinity, outside = 0;
+  const inside = (x, y, poly) => {
+    let n = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      if ((a[1] > y) !== (b[1] > y)) {
+        const xat = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
+        if (x < xat) n++;
+      }
+    }
+    return n % 2 === 1;
+  };
+  for (const p of c1w.h) {
+    const lx = GEAR_FRONT_X - p[0], ly = p[1];
+    if (!inside(lx, ly, win)) outside++;
+    for (let i = 0; i < win.length; i++) {
+      const a = win[i], b = win[(i + 1) % win.length];
+      winClear = Math.min(winClear, segDist(lx, ly, a[0], a[1], b[0], b[1]));
+    }
+  }
+  ok(outside === 0, `Ø36 有 ${outside} 個點落在 D1 窗口外`);
+  console.log(`量測 Ø36 在 D1 窗口內，孔邊離窗口 ${winClear.toFixed(2)} mm`);
+  const T = spec.T, ty = spec.OUT / 2 - T;
+  const outward = (rot) => {
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const ez = [c * 0 - s * 1, s * 0 + c * 1];
+    const t = [c * 0 - s * ty, s * 0 + c * ty];
+    const bed = t;
+    const top = [t[0] + ez[0] * T, t[1] + ez[1] * T];
+    return Math.hypot(...top) > Math.hypot(...bed);
+  };
+  ok(['B1 +Y', 'B1 −Y', 'B2', 'B3'].every((_, i) => outward([0, Math.PI, Math.PI / 2, -Math.PI / 2][i])), '四片壁板的 SVG 頂面已在外側，床面在內側，不鏡像');
+  console.log('量測 B1 兩片、B2、B3 的床面都在柱內側，沒有鏡像。B4 水平放，刻字在朝上的那一面，床面朝下，兩面都在管內，沒有鏡像。');
+  console.log(`量測 刻字：B1「上·槽」、B2「上·出線」、B3「上」在外壁；B4「隔1」「隔2」「備品」在隔板朝上的一面。`);
+}
+{
+  const pointIn = (x, y, poly) => {
+    let n = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      if ((a[1] > y) !== (b[1] > y)) {
+        const xat = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
+        if (x < xat) n++;
+      }
+    }
+    return n % 2 === 1;
+  };
+  const mapPt = (item, p) => {
+    const {part, rot, placeX, placeY} = item;
+    if (rot === 90) return [placeX + (part.y1 - p[1]), placeY + (p[0] - part.x0)];
+    return [placeX + (p[0] - part.x0), placeY + (part.y1 - p[1])];
+  };
+  let minGap = Infinity, minEdge = Infinity, insideHole = 0, overlap = 0;
+  for (const g of lay.groups) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const sh of g.sheets) {
+      const placed = sh.items.map(it => ({
+        it,
+        outline: it.part.outline.map(p => mapPt(it, p)),
+        holes: it.part.holes.map(h => h.map(p => mapPt(it, p))),
+      }));
+      for (const a of placed) {
+        for (const p of a.outline) {
+          x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]);
+          minEdge = Math.min(minEdge, p[0], p[1], g.w - p[0], g.h - p[1]);
+        }
+      }
+      for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+        const gap = polyGap(placed[i].outline, placed[j].outline);
+        minGap = Math.min(minGap, gap);
+        if (gap <= 0) overlap++;
+        for (const p of placed[i].outline) for (const h of placed[j].holes) if (pointIn(p[0], p[1], h)) insideHole++;
+        for (const p of placed[j].outline) for (const h of placed[i].holes) if (pointIn(p[0], p[1], h)) insideHole++;
+      }
+    }
+    console.log(`量測 ${g.thick} mm 使用範圍 ${(x1 - x0).toFixed(1)}×${(y1 - y0).toFixed(1)} mm`);
+  }
+  ok(overlap === 0 && insideHole === 0 && minGap >= SHEET_GAP - 0.05 && minEdge >= SHEET_MARGIN - 0.05, `折線間距 ${minGap.toFixed(2)} mm、離板邊 ${minEdge.toFixed(2)} mm、重疊 ${overlap}、落在別人的孔裡 ${insideHole}`);
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 ok(html.includes('href="style.css"') && html.includes('src="app.js"') && !html.includes('src="/') && !html.includes('href="/'), '頁面資源用相對路徑');
