@@ -142,6 +142,39 @@ function polyGap(a, b) {
   console.log(`量測 C1 對角孔 Ø${dia.toFixed(2)} 圓心 (${diags.map(d => d.cx.toFixed(2) + ',' + d.cy.toFixed(2)).join('；')})`);
   console.log(`量測 C1 Ø12 孔邊到 Ø4.2 ${toStud.toFixed(2)} mm、到 Ø3 ${toPilot.toFixed(2)} mm、到出線孔 ${toWire.toFixed(2)} mm、到另一個 Ø12 ${toMate.toFixed(2)} mm、到外框 ${toEdge.toFixed(2)} mm；C1 切割長 ${c1Cut.toFixed(2)} mm`);
 }
+{
+  const plates = [
+    ['C1', laserParts(spec).find(p => p.id === 'upper')],
+    ['C2', laserParts(spec).find(p => p.id === 'l1')],
+    ['C3', laserParts(spec).find(p => p.id === 'l2')],
+  ];
+  const info = h => {
+    let cx = 0, cy = 0;
+    for (const p of h) { cx += p[0]; cy += p[1]; }
+    cx /= h.length; cy /= h.length;
+    const rs = h.map(p => Math.hypot(p[0] - cx, p[1] - cy));
+    return {h, cx, cy, r: rs.reduce((a, b) => a + b, 0) / rs.length};
+  };
+  let side = Infinity;
+  const halfW = spec.params.gearWid / 2;
+  for (const [name, part] of plates) {
+    const holes = part.holes.map(info);
+    const locks = holes.filter(c => Math.abs(Math.abs(c.cx) - 55) < 0.05 && Math.abs(Math.abs(c.cy) - 55) < 0.05);
+    let edge = Infinity, near = Infinity;
+    for (const L of locks) {
+      edge = Math.min(edge, polyGap(L.h, part.outline));
+      for (const o of holes) if (o !== L) near = Math.min(near, polyGap(L.h, o.h));
+      const yLine = L.cy > 0 ? halfW : -halfW;
+      for (const p of L.h) side = Math.min(side, Math.abs(p[1] - yLine));
+    }
+    const dia = locks[0] ? locks[0].r * 2 : 0;
+    ok(locks.length === 4 && Math.abs(dia - 5.2) < 0.05 && Math.abs(edge - 7.4) < 0.15, `${name} 定位孔 ${locks.length} 個 Ø${dia.toFixed(2)}，離板邊 ${edge.toFixed(2)} mm，離最近的孔 ${near.toFixed(2)} mm`);
+    console.log(`量測 ${name} 定位孔 Ø${dia.toFixed(2)} 圓心 (${locks.map(c => c.cx.toFixed(2) + ',' + c.cy.toFixed(2)).join('；')}) 離板邊 ${edge.toFixed(2)} 離最近孔 ${near.toFixed(2)}`);
+  }
+  const wide = compute({gearWid: 110});
+  ok(!spec.warnings.some(w => w.includes('定位孔')) && wide.warnings.some(w => w.includes('定位孔') && w.includes('110')), `預設不提示，寬 110 會提示：${wide.warnings.find(w => w.includes('定位孔')) || '沒有'}`);
+  console.log(`量測 定位孔邊到 D1 側邊（寬 ${spec.params.gearWid}） ${side.toFixed(2)} mm`);
+}
 const halfB = spec.params.base / 2;
 const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 let radiusErr = 0, arcCount = Infinity;

@@ -57,6 +57,9 @@ export const BOLT_LOWER = 12;            // 下框 M4×12
 export const BOLT_PLATFORM = 22;         // 齒輪上板＋D1 鎖 C1
 export const BOLT_GEN = 12;              // 發電機 M4×12
 export const GEN_QTY = 4;                // 發電機兩處、兩側各一
+export const LOCK_DIA = 5.2;             // 四角定位孔，C1、C2、C3 對齊
+export const LOCK_C = 55;                // 孔心，離 130 板邊 10 mm
+export const BOLT_LOCK = 40;             // 不需轉動時，M5×40 從 C3 底下往上鎖
 export const SOCKET_CHAMFER = 12;        // L2 方孔四角倒角。加大後螺帽孔旁的木料較厚，直邊仍蓋得住頂端榫
 export const BEND_ROOT = 10;
 export const BEND_TIP = 40;
@@ -322,6 +325,14 @@ export function screwList(p) {
       nut: '無另配螺帽',
       note: '原齒輪組，兩側各兩顆。孔位這次沒有改。',
     },
+    {
+      where: '不需轉動時鎖住 C3、C2 與 C1（可選）',
+      spec: `盤頭 M5×${BOLT_LOCK}`,
+      qty: 4, nuts: 4,
+      dir: '由 C3 底下往上',
+      nut: 'M5 小螺帽 ×4，在 C1 上面',
+      note: '不需偏航時才用。螺絲頭在 C3 底下，由下往上穿過 C3、C2 和轉盤空隙，小螺帽鎖在 C1 上面，不加大墊片。',
+    },
   ];
   const totals = [];
   for (const row of rows) {
@@ -464,8 +475,16 @@ function squareReach(half, ang) {
   return half / Math.max(c, s, 1e-6);
 }
 
+/** D1 側邊到四角定位孔內緣的空隙。負值表示側邊蓋住孔。 */
+export function lockHoleSideGap(gearWid) {
+  return (LOCK_C - LOCK_DIA / 2) - gearWid / 2;
+}
+
 export function compute(input = {}, opt = {}) {
   const {params: p, warnings} = sanitize(input);
+  if (lockHoleSideGap(p.gearWid) <= 0) {
+    warnings.push(`底板寬 ${p.gearWid} mm 時，D1 側邊會蓋住 C1、C2、C3 四角的 Ø${LOCK_DIA} 定位孔。寬度約 105 mm 以內才讓得出這四個孔。`);
+  }
   const T = p.thickness;
   const OUT = p.tube;
   const INN = OUT - 2 * T;
