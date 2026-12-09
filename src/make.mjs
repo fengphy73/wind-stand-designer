@@ -314,19 +314,14 @@ function yawPlates(spec) {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
   };
-  // 十字：C1 是 Ø3 木螺絲導孔。C2、C3 在同一軸開 Ø12，日後起子從下面穿上來再鎖木螺絲。對角 Ø12 讓下框 M4×14 從上面穿過。
-  const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 3));
+  // 十字：C1 是 Ø4.4，盤頭 M4×12 由上框底下往上穿。C2、C3 同軸 Ø12 讓起子頂住螺絲頭。對角 Ø12 讓下框 M4×14 穿過。
+  const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 4.4));
   const access = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 12));
   const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 12));
-  const studs = [];
-  const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
-  for (const from of STUD_XS) for (const s of [1, -1]) {
-    studs.push(circlePts(GEAR_FRONT_X - from, s * yRow, 2.1, 20));
-  }
   const lock = () => [1, -1].flatMap(sx => [1, -1].map(sy => circlePts(sx * LOCK_C, sy * LOCK_C, LOCK_DIA / 2, 20)));
-  const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...studs, ...lock()], [
+  const upper = part('upper', `C1 轉盤上板 130×130×${deckT}`, 1, outline, [...wire, ...cross, ...diag, ...lock()], [
     {kind: 'text', text: `C1・${deckT} mm`, x: 0, y: S - 8},
-    {kind: 'text', text: 'C1 4×M4 鎖齒輪組', x: 0, y: -S + 8},
+    {kind: 'text', text: 'C1 上框 M4', x: 0, y: -S + 8},
   ], 'C1');
   const l1 = part('l1', `C2 轉盤下板 130×130×${deckT}`, 1, outline, [...wire, ...access, ...diag.map((_, i) => at([45, 135, 225, 315][i], TURN.boltR, 4.2)), ...lock()], [
     {kind: 'text', text: 'C2 鎖下框', x: 0, y: S - 8},
@@ -352,22 +347,26 @@ function tubeSocket(side, chamfer) {
 }
 
 export function gearCorrection(spec) {
-  const p = spec.params;
-  const L = GEAR_PLATE.len + GEAR_EXT;
-  const W = p.gearWid;
-  const yRow = W / 2 - p.gearEdge;
-  const neck = GEAR_PLATE.len + 20;
+  // 本地座標：x 從前緣起，y 以中線為 0。凸段對齊 C1：世界 x = 102.5 − 本地 x，C1 在本地 x 37.5～167.5、y ±65。
+  const tab0 = 37.5, tab1 = 167.5;
   const outline = ccw([
-    [0, -W / 2], [neck, -W / 2], [neck, -25], [L, -25], [L, 25], [neck, 25], [neck, W / 2], [0, W / 2],
+    [0, -50], [tab0, -50], [tab0, -65], [tab1, -65], [tab1, -50], [210, -50], [210, -25], [270, -25],
+    [270, 25], [210, 25], [210, 50], [tab1, 50], [tab1, 65], [tab0, 65], [tab0, 50], [0, 50],
   ]);
-  const holes = [];
-  for (const x of GEAR_HOLE_XS) for (const s of [1, -1]) holes.push(circlePts(x, s * yRow, p.gearHoleD / 2, 16));
-  const inner = rect((GEAR_PLATE.len - p.gearInnerL) / 2, -p.gearInnerW / 2, (GEAR_PLATE.len + p.gearInnerL) / 2, p.gearInnerW / 2);
-  holes.push(inner);
-  holes.push(circlePts(neck + 20, 0, 2.1, 16), circlePts(neck + 50, 0, 2.1, 16));
-  // 偏航軸的 Ø20 落在這片切穿的內框窗裡，不再另割一圈。
+  // 窗口中段跟著凸段後移 7.5，仍長 90，才罩住 C1 的十字螺帽和對角 Ø12。斜切 Δx 20、Δy 16（指定的 y ±30 到 ±46）。
+  const mid0 = 57.5, mid1 = 147.5;
+  const win = ccw([
+    [5, -30], [mid0 - 20, -30], [mid0, -46], [mid1, -46], [mid1 + 20, -30], [185, -30],
+    [185, 30], [mid1 + 20, 30], [mid1, 46], [mid0, 46], [mid0 - 20, 30], [5, 30],
+  ]);
+  const holes = [win];
+  for (const [wx, wy] of [[55, 55], [55, -55], [-55, 55], [-55, -55]]) {
+    holes.push(circlePts(GEAR_FRONT_X - wx, wy, LOCK_DIA / 2, 20));
+  }
+  for (const x of [15, 175]) for (const s of [1, -1]) holes.push(circlePts(x, s * 40, 2.5, 20));
+  holes.push(circlePts(230, 0, 2.1, 16), circlePts(260, 0, 2.1, 16));
   const guides = [rect(0, 0, 60, 8), rect(0, 0, 60, 8)];
-  return {outline, holes, guides, L, W, pending: true};
+  return {outline, holes, guides, L: 270, W: 130, pending: true};
 }
 
 function boomGeom() {
@@ -900,11 +899,10 @@ export function gearCorrectionSvg(spec) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
 <title>D1 齒輪底板・加長（教具老師修正）</title>
-<desc>教具老師修正，另存新檔。原齒輪組設計不改。這是 D1：厚 5 mm（兩片各 5 mm，總厚 10 mm，上板不加長）。內框窗是切穿的，中間不再另割 Ø20。另含往後加長 80 mm、接 D2 尾桿的那一段。孔距、孔徑、內框、寬度除板長 190 外都待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
+<desc>D1 齒輪底板・加長。厚 5 mm。凸段對齊 C1。窗口罩住 C1 的十字螺帽和對角 Ø12。綠孔 15/175、±40、Ø5 是和齒輪上板互鎖，上板真實孔位還沒量，待確認。紅線切割，藍字雕刻。1 單位 = 1 mm。</desc>
 <g fill="none" stroke="#ff0000" stroke-width="0.15">${cut}</g>
 <g fill="#0000ff" font-size="3.5" font-family="sans-serif">
-<text x="20" y="12">教具老師修正·另存新檔·原齒輪組不改·內框窗切穿，不再另割 Ø20</text>
-<text x="${map([g.L / 2, 0])[0]}" y="${map([0, -g.W / 2 - 6])[1]}">前緣在左。孔距 15/55/95/135/175、距邊 ${spec.params.gearEdge}、孔徑 ${spec.params.gearHoleD} 皆待確認</text>
+<text x="20" y="12">D1・凸段對齊 C1・綠孔 15/175 ±40 Ø5 待實量確認</text>
 </g>
 </svg>`;
 }

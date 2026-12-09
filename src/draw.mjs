@@ -1,10 +1,10 @@
 // 正視、側視、俯視、偏航掃掠、安全係數圖、爆炸圖。純 SVG，參數一變就重畫。
 import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
-  HUB_R, OVERHANG, ROTOR_X, TURN, BOLT_PLATFORM, BOLT_LOWER, WOOD_LEN, FRAME_STEEL, WOOD_HEAD, baseWinLabel,
+  HUB_R, OVERHANG, ROTOR_X, TURN, BOLT_UPPER, BOLT_D1, BOLT_GEAR, BOLT_LOWER, FRAME_STEEL, WOOD_HEAD, baseWinLabel,
   BOLT_LOCK, LOCK_DIA,
 } from './calc.mjs';
-import {baseFeatures, gussetPoly, laserParts, wallOutline} from './make.mjs';
+import {baseFeatures, gearCorrection, gussetPoly, laserParts, wallOutline} from './make.mjs';
 
 const fmt = (v, d = 0) => Number(v).toFixed(d);
 const bad = '#b42318';
@@ -18,12 +18,13 @@ export const STEPS = [
   'B4 兩片的榫尖相距 50 mm，方管內側只有 40 mm，四片壁板先黏死就推不進去。先放好一片 B1，槽朝內，把 B4 的榫插進它的槽（槽在高度 34.5 mm 與 381.2 mm）。B2、B3 從兩側水平推進來，最後蓋上另一片 B1，同時套住 B4 的榫。頂榫和底榫一樣大，要看刻的「上」字分辨。B2 壁板・出線裝在尾翼那一面，B3 裝在迎風的前面。塗木工膠後夾緊。穿線先從上往下穿過，中間保持中空。',
   '立柱插進 A1 底板，套上 A3 柱腳框，再插入 4 片 A2 補強片，全部塗膠。A2 底角已讓出 A3，兩件不會疊在一起。出線孔開在中線旁邊，下緣高過 A3，導線從這個口拉出。',
   '最後把 C3 柱頂板往下套上立柱頂端的榫，榫上塗木工膠。四片壁板頂端各留一條榫，寬 20 mm、長度等於 C3 的板厚，插進 C3 中間的方孔來定位，不用另外開槽。',
-  `把 C1 翻過來，用 4 顆 3.5×${WOOD_LEN} 木螺絲由下往上鎖進十字 Ø3 導孔，把轉盤上框固定在 C1，不沉頭。上框鋼板先按 ${FRAME_STEEL} mm 估計。上框相對方柱轉 45°，四個安裝孔落在十字方向。偏航可以轉滿一圈。`,
-  'C3 的六角槽放入 4 顆 M4 螺帽，平邊朝向方柱。C2 轉盤下板疊在 C3 上，對齊後膠合。C2 壓在榫頂上面。',
+  `C1 正面朝上，疊在轉盤上框上，轉盤墊高。用 4 顆盤頭 M4×${BOLT_UPPER} 從上框底下往上穿過十字 Ø4.4 孔，M4 螺帽在 C1 上面。上框鋼板先按 ${FRAME_STEEL} mm 估計。上框相對方柱轉 45°，四個安裝孔落在十字方向。偏航可以轉滿一圈。`,
+  'C2 轉盤下板疊在 C3 上，對齊後膠合。C2 壓在榫頂上面。C3 的六角槽放入 4 顆 M4 螺帽，平邊朝向方柱。',
   `把已經鎖好上框的 C1 連轉盤放到 C2 上，轉到 C1 的對角 Ø12 對準 C2 的對角孔。用 4 顆盤頭 M4×${BOLT_LOWER} 由上往下穿過 C1 的 Ø12、下框和 C2，鎖進 C3 的螺帽。下框鋼板也按 ${FRAME_STEEL} mm 估計。`,
-  `下框鎖好之後，才放上 D1 齒輪底板・加長和齒輪上板。用 4 顆盤頭 M4×${BOLT_PLATFORM} 從上往下鎖在 C1，螺帽在 C1 底下，可以整組拆下。鎖的是 C1 上離前緣 55 與 135 的兩排孔（距長邊 10）。兩片齒輪底板各 5 mm。D1 才往尾端加長 80 mm（全長 270，後段寬 50），上板不加長。D2 尾桿厚 5 mm，底面貼在 D1 頂面。刻了「接下板」的那一端對準 D1 兩孔（孔距 30 mm），另一端刻「接尾翼」。內框窗是切穿的，不再另割 Ø20。`,
-  `不需轉動時，可用 4 顆盤頭 M5×${BOLT_LOCK} 從 C3 底下往上穿過四角 Ø${LOCK_DIA} 孔，小螺帽鎖在 C1 上面，不加大墊片。`,
-  `日後要再鎖上框木螺絲時，起子從 C3 底下穿上來，經過 C2 與 C3 十字方向的 Ø12，再過下框旁邊。上下框鋼板厚度和上下框空隙都是估計值，拿到轉盤後請量：木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。`,
+  `D1 放到 C1 上。四角紅孔和 C1 的 Ø5.2 同軸，用 4 顆盤頭 M4×${BOLT_D1} 由上往下鎖，螺帽在 C1 底下。`,
+  `齒輪上板放在 D1 上。綠孔在 (15/175, ±40)、Ø5，用 4 顆盤頭 M4×${BOLT_GEAR} 由上往下鎖，螺帽在 D1 底下。齒輪上板真實孔位還沒量，待實量確認。D2 尾桿接在尾巴 (230/260, 0) 兩孔，孔距 30 mm。刻了「接下板」的那一端對準這兩孔，另一端刻「接尾翼」。`,
+  `不需轉動時，用 4 顆盤頭 M5×${BOLT_LOCK} 從 C3 底下往上穿過四角 Ø${LOCK_DIA}，一路穿過 D1，小螺帽放在 D1 上面，不加大墊片。`,
+  `要鎖上框的 M4×${BOLT_UPPER} 時，起子從 C3 底下穿上來，經過 C2 與 C3 十字方向的 Ø12，頂住螺絲頭。上下框鋼板厚度和上下框空隙都是估計值，拿到轉盤後請量。`,
   '加長輪轂套上主軸（孔徑請依實測），三片葉片鎖在輪轂圓盤上。導線從 B2 出線孔拉出，標明正負極。',
 ];
 
@@ -209,13 +210,14 @@ export function topView(spec, yaw = 0) {
 
   const deck = [[65, 65], [65, -65], [-65, -65], [-65, 65]].map(([x, y]) => rot(x, y));
   d.poly(deck, 'fill="#d7b98a" fill-opacity="0.9" stroke="#6a4b2b" stroke-width="1.2"');
-  const half = p.gearWid / 2;
   const front = GEAR_FRONT_X;
-  const neck = GEAR_PLATE.len + 20;
-  const full = GEAR_PLATE.len + GEAR_EXT;
-  const lower = [[front, half], [front, -half], [front - neck, -half], [front - neck, -25], [front - full, -25], [front - full, 25], [front - neck, 25], [front - neck, half]].map(([x, y]) => rot(x, y));
+  const gear = gearCorrection(spec);
+  const lower = gear.outline.map(([x, y]) => rot(front - x, y));
+  const win = gear.holes[0].map(([x, y]) => rot(front - x, y));
+  const half = p.gearWid / 2;
   const upper = [[front, half], [front, -half], [front - GEAR_PLATE.len, -half], [front - GEAR_PLATE.len, half]].map(([x, y]) => rot(x, y));
   d.poly(lower, 'fill="#6f8b78" fill-opacity="0.9" stroke="#2f4a3c" stroke-width="1.2"');
+  d.poly(win, 'fill="#f7f4ee" fill-opacity="0.95" stroke="#2f4a3c" stroke-width="1"');
   d.poly(upper, 'fill="#8aa0b2" fill-opacity="0.75" stroke="#3e5160" stroke-width="1.2"');
   // 建議穿線
   const yawP = rot(0, 0);
