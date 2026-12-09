@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.5', '版本 ' + VERSION);
+ok(VERSION === '1.2.6', '版本 ' + VERSION);
 ok(d.l2Clearance.gapFlat.toFixed(2) === '10.05' && d.turnNote.includes('7.6') && d.turnNote.includes('10.05'), `六角孔旁木料 ${d.l2Clearance.gapFlat.toFixed(3)}；${d.turnNote}`);
 ok(GEAR_LAYERS === 2 && d.params.gearPlateT === 5 && d.stack.gearTotal === 10, `齒輪底板 ${d.stack.gearLayers} 片 × ${d.stack.gearEach} mm，總厚 ${d.stack.gearTotal}`);
 ok(!d.pending.join('').includes('單層厚') && !d.pending.join('').includes('厚 5') && d.pending.join('').includes('寬 100') && d.pending.join('').includes('內框'), '厚度已不是待確認，寬度與內框仍是');

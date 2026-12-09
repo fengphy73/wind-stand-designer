@@ -323,9 +323,9 @@ function yawPlates(spec) {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
   };
-  // 十字：Ø3 木螺絲導孔，由下往上鎖上框，不沉頭。對角 Ø10 讓下框 M4 從上面穿過。
+  // 十字：Ø3 木螺絲導孔，由下往上鎖上框，不沉頭。對角 Ø12 讓下框 M4×12 從上面穿過。
   const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 3));
-  const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 10));
+  const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 12));
   const studs = [];
   const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
   for (const from of STUD_XS) for (const s of [1, -1]) {

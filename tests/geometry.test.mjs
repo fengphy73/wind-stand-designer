@@ -47,7 +47,7 @@ const nutH = M4_NUT_H;
 const studs = c1.filter(c => Math.abs(c.r - 2.1) < 0.15 && c.rad > 45);
 const sweep = studs.map(c => c.rad).sort((a, b) => a - b);
 ok(c1Cross.length === 4 && c1Cross.every(c => Math.abs(c.r * 2 - 3) < 0.05) && !up.eng.some(e => e.kind === 'circle'), `C1 十字 Ø${(c1Cross[0].r * 2).toFixed(2)} × ${c1Cross.length}，沒有沉頭圈`);
-ok(c1Diag.length === 4 && c1Diag.every(c => Math.abs(c.r * 2 - 10) < 0.05), `C1 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} × ${c1Diag.length}`);
+ok(c1Diag.length === 4 && c1Diag.every(c => Math.abs(c.r * 2 - 12) < 0.05), `C1 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} × ${c1Diag.length}`);
 ok(c2Big.length === 0 && c2Diag.length === 4 && c2Diag.every(c => Math.abs(c.r * 2 - 4.2) < 0.08), `C2 沒有 Ø12，對角孔 ${c2Diag.length} 個 Ø${(c2Diag[0].r * 2).toFixed(2)}`);
 ok(Math.abs(tipClear - 1.8) < 0.01 && BOLT_PLATFORM === 22 && Math.abs(threadOut - 5) < 0.01 && bolt.nutFull && Math.abs(bolt.tipToC2 - 3.8) < 0.05, `螺絲尖離頂面 ${tipClear.toFixed(1)} mm，M4×${BOLT_PLATFORM} 露出 ${threadOut.toFixed(1)} mm，吃滿 ${bolt.nutFull}，尾端到 C2 ${bolt.tipToC2.toFixed(1)} mm`);
 console.log(`量測 C1 十字半徑 ${TURN.boltR} Ø${(c1Cross[0].r * 2).toFixed(2)} 對角 Ø${(c1Diag[0].r * 2).toFixed(2)} 木螺絲尖離 C1 頂面 ${tipClear.toFixed(2)} mm`);
@@ -113,6 +113,34 @@ function polyGap(a, b) {
     d = Math.min(d, segDist(p[0], p[1], q[0], q[1], r[0], r[1]));
   }
   return d;
+}
+{
+  const classified = up.holes.map((h, i) => ({i, h, ...holeR(h)}));
+  const diags = classified.filter(c => c.round && Math.abs(c.r * 2 - 12) < 0.08 && Math.abs(c.rad - TURN.boltR) < 1);
+  const studs = classified.filter(c => c.round && Math.abs(c.r * 2 - 4.2) < 0.12);
+  const pilots = classified.filter(c => c.round && Math.abs(c.r * 2 - 3) < 0.08);
+  const wires = classified.filter(c => !c.round);
+  let toStud = Infinity, toPilot = Infinity, toWire = Infinity, toEdge = Infinity, toMate = Infinity;
+  for (const d of diags) {
+    for (const s of studs) toStud = Math.min(toStud, polyGap(d.h, s.h));
+    for (const p of pilots) toPilot = Math.min(toPilot, polyGap(d.h, p.h));
+    for (const w of wires) toWire = Math.min(toWire, polyGap(d.h, w.h));
+    toEdge = Math.min(toEdge, polyGap(d.h, up.outline));
+    for (const m of diags) if (m !== d) toMate = Math.min(toMate, polyGap(d.h, m.h));
+  }
+  const dia = diags[0] ? diags[0].r * 2 : 0;
+  const cut = (pts) => {
+    let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const q = pts[(i + 1) % pts.length];
+      s += Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]);
+    }
+    return s;
+  };
+  const c1Cut = cut(up.outline) + up.holes.reduce((s, h) => s + cut(h), 0);
+  ok(diags.length === 4 && studs.length === 4 && pilots.length === 4 && Math.abs(dia - 12) < 0.05 && toStud > 3 && toStud < 4 && toEdge > 10 && toPilot > 10 && toWire > 5, `C1 對角實測 Ø${dia.toFixed(2)}，離 Ø4.2 ${toStud.toFixed(2)} mm，離外框 ${toEdge.toFixed(2)} mm，離 Ø3 ${toPilot.toFixed(2)} mm`);
+  console.log(`量測 C1 對角孔 Ø${dia.toFixed(2)} 圓心 (${diags.map(d => d.cx.toFixed(2) + ',' + d.cy.toFixed(2)).join('；')})`);
+  console.log(`量測 C1 Ø12 孔邊到 Ø4.2 ${toStud.toFixed(2)} mm、到 Ø3 ${toPilot.toFixed(2)} mm、到出線孔 ${toWire.toFixed(2)} mm、到另一個 Ø12 ${toMate.toFixed(2)} mm、到外框 ${toEdge.toFixed(2)} mm；C1 切割長 ${c1Cut.toFixed(2)} mm`);
 }
 const halfB = spec.params.base / 2;
 const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
