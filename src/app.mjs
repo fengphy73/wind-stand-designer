@@ -4,7 +4,7 @@ import Module from 'manifold-3d';
 import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
   HUB_R, ROTOR_X, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
-  screwList,   FRAME_STEEL, WOOD_HEAD, BOLT_LOCK, LOCK_DIA,
+  screwList, FRAME_STEEL, WOOD_HEAD, BOLT_LOCK, BOLT_LOWER, BOLT_PLATFORM, LOCK_DIA, LOCK_C, STUD_XS,
   BASE_FRAME, BASE_CROSS, BASE_WINDOW_R, BASE_RIB, BASE_TRUSS_R, baseWinLabel, baseWindowSize,
 } from './calc.mjs';
 import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
@@ -28,10 +28,11 @@ app.innerHTML = `
         <label>偏航 <input id="yaw" type="range" min="-180" max="180" value="0" step="1"> <b id="yawv">0°</b></label>
         <button id="yawplay" type="button">播放掃掠</button>
         <label>爆炸 <input id="explode" type="range" min="0" max="100" value="0" step="1"></label>
+        <label><input id="lockbolts" type="checkbox"> 顯示定位螺栓</label>
         <button id="fit" type="button">重設視角</button>
       </div>
       <div id="canvas"></div>
-      <p class="note">半透明圓柱是 Ø100 cm × 高 100 cm。木色是雷切件，綠色是加長的 D1 齒輪底板・加長，灰藍是不加長的上板（示意）。葉片是示意。原齒輪組設計不改。</p>
+      <p class="note">半透明圓柱是 Ø100 cm × 高 100 cm。木色是雷切件，綠色是加長的 D1 齒輪底板・加長，灰藍是不加長的上板（示意，較透明，方便從上面看孔）。葉片是示意。勾選後才畫出四角的定位螺栓。原齒輪組設計不改。</p>
     </section>
     <section class="panel card" id="view-ortho">
       <h2>正視、側視、俯視</h2>
@@ -345,8 +346,7 @@ function rebuild() {
   const colorOf = id => id.startsWith('hub') ? 0x2f6f9f : id.startsWith('gear-lower') ? 0x6f8b78 : id.startsWith('dia') ? 0x8d6a3f : id.startsWith('gus') ? 0xb08968 : 0xc4a574;
   for (const s of lasers) {
     const mesh = solidMesh(s.solid, colorOf(s.id));
-    const dir = new THREE.Vector3(0, 0, s.id.startsWith('top') ? 1 : s.id.startsWith('dia') ? 0.3 : 0);
-    put(mesh, s.yaw ? yawG : fixedG, dir.multiplyScalar(1.2));
+    put(mesh, s.yaw ? yawG : fixedG, explodeOf(s.id));
   }
   for (const s of placed) {
     const mesh = solidMesh(s.solid, s.id === 'hub' ? 0x2f6f9f : 0x3d6b4f);
@@ -359,6 +359,16 @@ function rebuild() {
   window.__wsd.spec = spec;
   window.__wsd.printed = printed;
   window.__wsd.sheets = sheets;
+}
+
+function explodeOf(id) {
+  if (id.startsWith('top')) return new THREE.Vector3(0, 0, 1.2);
+  if (id.startsWith('dia')) return new THREE.Vector3(0, 0, 0.36);
+  if (id === 'l2') return new THREE.Vector3(0, 0, 0.55);
+  if (id === 'l1') return new THREE.Vector3(0, 0, 1.15);
+  if (id === 'upper') return new THREE.Vector3(0, 0, 2.4);
+  if (id === 'gear-lower' || id === 'boom') return new THREE.Vector3(0, 0, 3.05);
+  return new THREE.Vector3();
 }
 
 function addSchematic() {
@@ -387,17 +397,17 @@ function addSchematic() {
     fixedG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y, 2), new THREE.Vector3(x, y, CYL_H)]), new THREE.LineBasicMaterial({color: cylColor})));
   }
 
-  const tt = new THREE.Mesh(new THREE.BoxGeometry(TURN.size, TURN.size, TURN.thick), new THREE.MeshStandardMaterial({color: 0xc5ccd3, metalness: 0.45, roughness: 0.35}));
+  const tt = new THREE.Mesh(new THREE.BoxGeometry(TURN.size, TURN.size, TURN.thick), new THREE.MeshStandardMaterial({color: 0xc5ccd3, metalness: 0.2, roughness: 0.35, transparent: true, opacity: 0.25, depthWrite: false}));
   tt.rotation.z = Math.PI / 4;
   tt.position.z = spec.zT + TURN.thick / 2;
-  put(tt, fixedG, new THREE.Vector3(0, 0, 0.6));
+  put(tt, fixedG, new THREE.Vector3(0, 0, 1.75));
 
   // 齒輪組只畫示意位置，不改原設計檔
   const gear = new THREE.Group();
   const plateT = p.gearPlateT;
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(GEAR_PLATE.len, p.gearWid, plateT), new THREE.MeshStandardMaterial({color: 0x8aa0b2, transparent: true, opacity: 0.72}));
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(GEAR_PLATE.len, p.gearWid, plateT), new THREE.MeshStandardMaterial({color: 0x8aa0b2, transparent: true, opacity: 0.25, depthWrite: false}));
   plate.position.set(GEAR_FRONT_X - GEAR_PLATE.len / 2, 0, spec.stack.zLowerTop + plateT / 2);
-  gear.add(plate);
+  put(plate, yawG, new THREE.Vector3(0, 0, 3.7));
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(p.shaftD / 2, p.shaftD / 2, 70, 16), new THREE.MeshStandardMaterial({color: 0x667, metalness: 0.6, roughness: 0.3}));
   shaft.rotation.z = Math.PI / 2;
   shaft.position.set(GEAR_FRONT_X + 10, 0, p.hubZ);
@@ -421,6 +431,45 @@ function addSchematic() {
   const fin = new THREE.Mesh(new THREE.BoxGeometry(p.tailLen, 4, p.tailH), new THREE.MeshStandardMaterial({color: 0xe09a3e, transparent: true, opacity: 0.92}));
   fin.position.set(-p.tailArm, 0, (spec.tailTop + spec.tailBot) / 2);
   yawG.add(fin);
+  addScrews();
+}
+
+function screwGroup(shankR, shankLen, headR, headH, up) {
+  const metal = new THREE.MeshStandardMaterial({color: 0x9aa3ad, metalness: 0.55, roughness: 0.35});
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(shankR, shankR, shankLen, 20), metal);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(headR, headR, headH, 20), metal);
+  shank.rotation.x = Math.PI / 2;
+  head.rotation.x = Math.PI / 2;
+  const dir = up ? 1 : -1;
+  shank.position.z = dir * (shankLen / 2);
+  head.position.z = -dir * (headH / 2);
+  const g = new THREE.Group();
+  g.add(shank, head);
+  return g;
+}
+
+function addScrews() {
+  const st = spec.stack;
+  const showLock = $('#lockbolts').checked;
+  const r = TURN.boltR / Math.SQRT2;
+  for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    const bolt = screwGroup(2, BOLT_LOWER, 4, 2.4, false);
+    bolt.position.set(sx * r, sy * r, st.zTurnBot + FRAME_STEEL);
+    put(bolt, fixedG, new THREE.Vector3(0, 0, 1.75));
+  }
+  const yRow = spec.params.gearWid / 2 - spec.params.gearEdge;
+  for (const from of STUD_XS) for (const sy of [1, -1]) {
+    const bolt = screwGroup(2, BOLT_PLATFORM, 4, 2.4, false);
+    bolt.position.set(GEAR_FRONT_X - from, sy * yRow, st.zGearTop);
+    put(bolt, yawG, new THREE.Vector3(0, 0, 3.7));
+  }
+  for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    const bolt = screwGroup(2.5, BOLT_LOCK, 5, 3.2, true);
+    bolt.position.set(sx * LOCK_C, sy * LOCK_C, st.zL2Bot);
+    bolt.visible = showLock;
+    bolt.userData.lockBolt = true;
+    put(bolt, fixedG, new THREE.Vector3(0, 0, 0.55));
+  }
 }
 
 function applyPose() {
@@ -456,6 +505,10 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
 $('#fit').onclick = fit;
 $('#yaw').oninput = applyPose;
 $('#explode').oninput = applyPose;
+$('#lockbolts').onchange = () => {
+  const on = $('#lockbolts').checked;
+  for (const g of [fixedG, yawG]) for (const o of g.children) if (o.userData.lockBolt) o.visible = on;
+};
 let playing = false, playDir = 1;
 $('#yawplay').onclick = () => { playing = !playing; $('#yawplay').textContent = playing ? '停止' : '播放掃掠'; };
 setInterval(() => {
