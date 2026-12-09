@@ -3,7 +3,7 @@ import Module from 'manifold-3d';
 import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, platformBolt, M4_NUT_H, BOLT_PLATFORM} from '../src/calc.mjs';
 import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
-import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg} from '../src/draw.mjs';
+import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg, STEPS} from '../src/draw.mjs';
 
 let fail = 0;
 const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fail++; };
@@ -346,6 +346,16 @@ ok(zone.includes('出線孔') && zone.includes('A2') && zone.includes('A3') && z
 const l2zone = l2ZoneSvg(spec);
 ok(l2zone.includes('對邊') && l2zone.includes('對角') && l2zone.includes('mm') && !/scale\s*\(/i.test(l2zone) && !l2zone.includes('transform="matrix') && !l2zone.includes('執行長'), 'L2 放大圖用 mm，沒有另做縮放');
 
+{
+  const joined = STEPS.join('\n');
+  const iWood = joined.indexOf('3.5×6');
+  const iNut = joined.indexOf('六角槽放入');
+  const iLower = joined.indexOf('M4×14');
+  const iD1 = joined.indexOf('下框鎖好之後');
+  const iM5 = joined.indexOf('M5×40');
+  const iAgain = joined.indexOf('日後要再鎖');
+  ok(iWood >= 0 && iWood < iNut && iNut < iLower && iLower < iD1 && iD1 < iM5 && iM5 < iAgain, `組裝順序 木螺絲 ${iWood}、放螺帽 ${iNut}、下框 ${iLower}、D1 ${iD1}、定位 ${iM5}、再鎖 ${iAgain}`);
+}
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 ok(html.includes('href="style.css"') && html.includes('src="app.js"') && !html.includes('src="/') && !html.includes('href="/'), '頁面資源用相對路徑');
 

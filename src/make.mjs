@@ -324,7 +324,7 @@ function yawPlates(spec) {
     const a = deg * Math.PI / 180;
     return circlePts(Math.cos(a) * r, Math.sin(a) * r, dia / 2, 20);
   };
-  // 十字：C1 是 Ø3 木螺絲導孔。C2、C3 在同一軸開 Ø12，裝好後起子從下面穿上來鎖這四顆木螺絲。對角 Ø12 讓下框 M4×12 從上面穿過。
+  // 十字：C1 是 Ø3 木螺絲導孔。C2、C3 在同一軸開 Ø12，日後起子從下面穿上來再鎖木螺絲。對角 Ø12 讓下框 M4×14 從上面穿過。
   const cross = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 3));
   const access = [0, 90, 180, 270].map(a => at(a, TURN.boltR, 12));
   const diag = [45, 135, 225, 315].map(a => at(a, TURN.boltR, 12));

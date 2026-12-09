@@ -53,7 +53,7 @@ export const M4_NUT_H = 3.2;             // M4 螺帽高度
 export const FRAME_STEEL = 0.8;          // 轉盤上框鋼板厚，估計值
 export const WOOD_HEAD = 1.9;            // 木螺絲頭厚，估計值，要放進上下框空隙
 export const WOOD_LEN = 6;               // 3.5×6，長度從頭部底面到尖端
-export const BOLT_LOWER = 12;            // 下框 M4×12
+export const BOLT_LOWER = 14;            // 下框 M4×14。C3 六角槽是切穿的，螺帽會往下掉，12 mm 不夠。
 export const BOLT_PLATFORM = 22;         // 齒輪上板＋D1 鎖 C1
 export const BOLT_GEN = 12;              // 發電機 M4×12
 export const GEN_QTY = 4;                // 發電機兩處、兩側各一
@@ -279,6 +279,17 @@ export function baseNetAreaMm2(base, slotFit, style = 'square') {
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
 
+/** 下框螺絲。頭穿過 C1 的 Ø12，座在下框鋼板上，再穿過 C2，螺帽在 C3。鋼板厚用上框的估計值。 */
+export function lowerBolt(p) {
+  const frame = FRAME_STEEL;
+  const toNutBottomFlush = frame + p.deckT + M4_NUT_H;
+  const proudFlush = round1(BOLT_LOWER - toNutBottomFlush);
+  const drop = p.deckT - M4_NUT_H;
+  const engageDrop = round1(BOLT_LOWER - (frame + p.deckT + drop));
+  const pastC3 = round1(BOLT_LOWER - (frame + p.deckT + p.deckT));
+  return {frame, proudFlush, engageDrop, pastC3};
+}
+
 /** 平台螺絲穿過齒輪上板、D1、C1 之後的長度。板厚改了，露出量和到 C2 的間隙跟著變。 */
 export function platformBolt(p) {
   const grip = p.gearPlateT + p.gearPlateT + p.deckT;
@@ -292,6 +303,7 @@ export function platformBolt(p) {
 /** 整台實際用到的螺絲。長度常數在上面，不要在說明裡另寫一套。 */
 export function screwList(p) {
   const b = platformBolt(p);
+  const low = lowerBolt(p);
   const rows = [
     {
       where: '轉盤上框鎖進 C1 轉盤上板',
@@ -307,7 +319,7 @@ export function screwList(p) {
       qty: 4, nuts: 4,
       dir: '由上往下',
       nut: 'M4 螺帽 ×4，放進 C3 六角槽',
-      note: '從 C1 對角 Ø12 孔把轉機頭對準。',
+      note: `螺絲頭穿過 C1 對角 Ø12，座在下框上。下框鋼板按 ${low.frame} mm 估計。螺帽貼著 C2 底面時，牙伸出螺帽底 ${low.proudFlush.toFixed(1)} mm。螺帽落到 C3 槽底時，吃入 ${low.engageDrop.toFixed(1)} mm，尖端在 C3 底面之上 ${Math.abs(low.pastC3).toFixed(1)} mm，不穿出 C3。`,
     },
     {
       where: '齒輪上板與 D1 齒輪底板・加長鎖到 C1',
