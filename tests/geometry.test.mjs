@@ -165,6 +165,46 @@ for (const base of [400, 600]) {
   ok(Math.abs(sizedBox.w - expect) < 0.05 && Math.abs(sized.gussetGap - feat.gussetGap) < 0.05 && Math.abs(sized.columnGap - feat.columnGap) < 0.05 && !sized.warnings.length, `A1 邊長 ${base} 窗 ${sizedBox.w.toFixed(1)}×${sizedBox.h.toFixed(1)} 補強片槽 ${sized.gussetGap.toFixed(2)} 立柱槽 ${sized.columnGap.toFixed(2)}`);
 }
 console.log(`量測 A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)} 圓角 R${BASE_CORNER_R} 每角至少 ${arcCount} 點 半徑誤差 ${radiusErr.toFixed(3)} 窗 150×150 R25 框寬 30 十字寬 80 補強片槽 ${feat.gussetGap.toFixed(2)} 立柱槽 ${feat.columnGap.toFixed(2)} 沙袋 ${bags[0].w}×${bags[0].h} 離板邊 ${bagEdge.toFixed(2)} 離窗 ${bagWin.toFixed(2)} 離榫槽 ${bagSlot.toFixed(2)}`);
+
+function closedLen(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const q = pts[(i + 1) % pts.length];
+    s += Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]);
+  }
+  return s;
+}
+for (const [style, label, nWin, tenonExp] of [['square', '方窗', 4, 37.4], ['round', '圓窗', 4, 38.4], ['truss', '三角桁架窗', 8, 37.4]]) {
+  const styled = compute({baseWin: style});
+  const f = baseFeatures(styled);
+  const part = laserParts(styled).find(p => p.id === 'base');
+  let wood = Infinity, bagD = Infinity;
+  const bagPolys = part.eng.filter(e => e.label === '沙袋').map(b => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]);
+  for (const w of f.windows) {
+    wood = Math.min(wood, polyGap(w, f.outline));
+    for (const b of bagPolys) bagD = Math.min(bagD, polyGap(w, b));
+  }
+  const cut = closedLen(part.outline) + part.holes.reduce((s, h) => s + closedLen(h), 0);
+  const sheet7 = laserSvgs(styled).groups.find(g => g.thick === 7);
+  const names = sheet7.sheets[0].partNames.join('、');
+  ok(f.windows.length === nWin && part.name.includes(label) && f.tenonGap >= 37 && Math.abs(f.tenonGap - tenonExp) < 0.15 && wood >= 29.5 && bagD >= 7.95 && bagPolys.length === 4 && !f.warnings.length, `${label} 窗 ${f.windows.length} 離榫槽 ${f.tenonGap.toFixed(2)} 最細木條 ${wood.toFixed(2)} 離沙袋 ${bagD.toFixed(2)}`);
+  ok(sheet7.sheets.length === 1 && sheet7.overflow.length === 0 && ['C1 轉盤上板', 'C2 轉盤下板', 'C3 柱頂板'].every(k => names.includes(k)), `${label} 與 C1–C3 同排一張 7 mm：${names}`);
+  console.log(`量測 ${label} 窗離榫槽 ${f.tenonGap.toFixed(2)} 最細木條 ${wood.toFixed(2)} 離沙袋 ${bagD.toFixed(2)} 雷切路徑 ${cut.toFixed(1)} mm A1 ${styled.wood['A1 底板'].toFixed(1)} g 整機 ${styled.totalMass.toFixed(1)} g`);
+}
+{
+  const roundF = baseFeatures(compute({baseWin: 'round'}));
+  const w = roundF.windows[0];
+  const cx = w.reduce((s, p) => s + p[0], 0) / w.length;
+  const cy = w.reduce((s, p) => s + p[1], 0) / w.length;
+  const rad = Math.hypot(w[0][0] - cx, w[0][1] - cy);
+  ok(Math.abs(Math.abs(cx) - 115) < 0.05 && Math.abs(Math.abs(cy) - 115) < 0.05 && Math.abs(rad - 75) < 0.05, `圓窗圓心 (${cx.toFixed(2)}, ${cy.toFixed(2)}) 半徑 ${rad.toFixed(2)}`);
+}
+for (const base of [400, 600]) {
+  for (const style of ['round', 'truss']) {
+    const sized = baseFeatures(compute({base, baseWin: style}));
+    ok(sized.windows.length > 0 && sized.tenonGap >= 37 && !sized.warnings.length, `邊長 ${base} ${style} 窗 ${sized.windows.length} 離榫槽 ${sized.tenonGap.toFixed(2)}`);
+  }
+}
 console.log(`量測 7mm ${g7.sheets.length} 張 利用率 ${(g7.sheets[0].util * 100).toFixed(1)}%　5mm ${g5.sheets.length} 張 利用率 ${(g5.sheets[0].util * 100).toFixed(1)}% 底座對角仍用直角 ${spec.env.baseR.toFixed(2)} mm`);
 
 const M = await Module();

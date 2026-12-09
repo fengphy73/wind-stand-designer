@@ -1,7 +1,7 @@
 // 正視、側視、俯視、偏航掃掠、安全係數圖、爆炸圖。純 SVG，參數一變就重畫。
 import {
   BOOM, CYL_H, CYL_R, GEAR_EXT, GEAR_FRONT_X, GEAR_OD_80, GEAR_PLATE, GUSSET_H, GUSSET_LEG,
-  HUB_R, OVERHANG, ROTOR_X, TURN, BOLT_PLATFORM, BOLT_LOWER, WOOD_LEN, FRAME_STEEL, WOOD_HEAD,
+  HUB_R, OVERHANG, ROTOR_X, TURN, BOLT_PLATFORM, BOLT_LOWER, WOOD_LEN, FRAME_STEEL, WOOD_HEAD, baseWinLabel,
 } from './calc.mjs';
 import {baseFeatures, gussetPoly, laserParts, wallOutline} from './make.mjs';
 
@@ -286,7 +286,7 @@ export function explodeView(spec) {
   let z = 28;
   const blocks = [];
   const add = (h, draw, label) => { blocks.push({z, h, draw, label}); z += h + gap; };
-  add(spec.baseT, (d, z0) => d.poly([[-p.base / 2, z0], [p.base / 2, z0], [p.base / 2, z0 + spec.baseT], [-p.base / 2, z0 + spec.baseT]], 'fill="#c4a574" stroke="#6a4b2b"'), 'A1 底板');
+  add(spec.baseT, (d, z0) => d.poly([[-p.base / 2, z0], [p.base / 2, z0], [p.base / 2, z0 + spec.baseT], [-p.base / 2, z0 + spec.baseT]], 'fill="#c4a574" stroke="#6a4b2b"'), `A1 底板・${baseWinLabel(p.baseWin)}`);
   add(GUSSET_H, (d, z0) => {
     d.poly([[-spec.OUT / 2, z0], [spec.OUT / 2, z0], [spec.OUT / 2, z0 + 20], [-spec.OUT / 2, z0 + 20]], 'fill="#d7b98a" stroke="#6a4b2b"');
     d.poly([[spec.OUT / 2, z0], [spec.OUT / 2 + 70, z0], [spec.OUT / 2, z0 + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b"');

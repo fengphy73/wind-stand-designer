@@ -5,7 +5,7 @@ import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
   HUB_R, ROTOR_X, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
   screwList, FRAME_STEEL, WOOD_HEAD,
-  BASE_FRAME, BASE_CROSS, BASE_WINDOW_R,
+  BASE_FRAME, BASE_CROSS, BASE_WINDOW_R, BASE_RIB, BASE_TRUSS_R, baseWinLabel, baseWindowSize,
 } from './calc.mjs';
 import {laserSvgs, buildPrinted, buildLaserSolids, placePrinted, STOCKS, SHEET_MARGIN, SHEET_GAP} from './make.mjs';
 import {meshArrays, binarySTL, makeZip, edgeCheck} from './mesh.mjs';
@@ -45,7 +45,7 @@ app.innerHTML = `
       <h2>防傾倒安全係數</h2>
       <div id="sfpills" class="sf"></div>
       <div id="chart"></div>
-      <p class="note">推力係數 Ct=0.8、空氣密度 1.2 kg/m³，支撐距離取 A1 底板半邊。大於 1.5 以綠色表示。方法與 calcD.py 相同。</p>
+      <p class="note">推力係數 Ct=0.8、空氣密度 1.2 kg/m³。正前方的支撐距離取 A1 底板半邊，斜 45° 取外框 R10 之後的對角。大於 1.5 以綠色表示。方法與 calcD.py 相同。</p>
     </section>
     <section class="panel card" id="view-explode">
       <h2>組裝順序</h2>
@@ -86,6 +86,7 @@ const FIELDS = [
     ['tube', '方管邊長', 'mm', 1],
     ['diaphragms', 'B4 隔板片數', '片', 1],
     ['base', 'A1 底板邊長', 'mm', 1],
+    ['baseWin', '底板版本', '', 0],
     ['baseT', 'A1 底板厚度', 'mm', 0.5],
   ]],
   ['風輪與齒輪', [
@@ -123,6 +124,8 @@ for (const [title, list] of FIELDS) {
       row.innerHTML = `<span>${label}</span><select data-k="gear"><option value="25">25 倍（主軸在齒輪上板頂面往上 ${SHAFT_25} mm）</option><option value="30">30 倍（${SHAFT_30} mm，再高 5）</option></select><em></em>`;
     } else if (key === 'yawType') {
       row.innerHTML = `<span>${label}</span><select data-k="yawType"><option value="turntable">3 寸轉盤版（預設，完整）</option><option value="bearing">軸承轉軸版（概念，待確認）</option></select><em></em>`;
+    } else if (key === 'baseWin') {
+      row.innerHTML = `<span>${label}</span><select data-k="baseWin"><option value="square">方窗（現行）</option><option value="round">圓窗</option><option value="truss">三角桁架窗</option></select><em>挖窗</em>`;
     } else {
       const [lo, hi] = LIMITS[key];
       row.innerHTML = `<span>${label}</span><input type="number" data-k="${key}" min="${lo}" max="${hi}" step="${step}" value="${state[key]}"><em>${unit}</em>`;
@@ -149,7 +152,7 @@ function syncForm() {
 form.addEventListener('input', e => {
   const k = e.target.dataset.k;
   if (!k) return;
-  if (k === 'gear' || k === 'yawType') state[k] = e.target.value;
+  if (k === 'gear' || k === 'yawType' || k === 'baseWin') state[k] = e.target.value;
   else {
     if (e.target.value === '' || !Number.isFinite(+e.target.value)) return;
     state[k] = +e.target.value;
@@ -164,7 +167,7 @@ $('#base590').onclick = () => { state.base = 590; syncForm(); schedule(); };
 $('#reset').onclick = () => { Object.assign(state, DEFAULTS); autoOn = true; applyAuto(); syncForm(); schedule(); };
 $('#refbtn').onclick = () => {
   autoOn = false;
-  Object.assign(state, {thickness: 5, slotFit: 5.2, tube: 50, diaphragms: 4, base: 600, blade: 380, gear: '25', tailLen: 220, tailH: 125, tailArm: 360, density: 0.65, hubZ: 480, shaftD: 6});
+  Object.assign(state, {thickness: 5, slotFit: 5.2, tube: 50, diaphragms: 4, base: 600, blade: 380, gear: '25', tailLen: 220, tailH: 125, tailArm: 360, density: 0.65, hubZ: 480, shaftD: 6, baseWin: 'square'});
   syncForm(); schedule();
 };
 function applyAuto() {
@@ -251,12 +254,12 @@ function paint2d() {
     ${warns.map(w => `<div class="warn">${w}</div>`).join('') || '<div class="oknote">以轉盤頂面為準，葉尖、尾翼、底座角與最高點都在 Ø100 cm × 高 100 cm 圓柱內。</div>'}
     ${ground}
     <p class="note">主軸中心 <b data-k="shaft">${spec.params.hubZ.toFixed(1)}</b> mm，離 A1 底板頂面 ${(spec.params.hubZ - spec.baseT).toFixed(0)} mm，也在齒輪上板頂面往上 ${spec.sH.toFixed(0)} mm。離地高度是參數，不跟著這 70 mm 改。葉尖到 A1 底板頂面 <b data-k="tipBase">${spec.clearance.abovePlate.toFixed(1)}</b> mm（扣 40 mm 彎曲預留後 ${spec.clearance.abovePlateAfter.toFixed(1)} mm）。塔身（A1 底板頂面到 C3 頂）<b>${spec.stack.towerAbove.toFixed(1)}</b> mm。若不算齒輪底板厚，約 ${spec.stack.approx397.toFixed(1)} mm。</p>
-    <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}，外框四角 R10。四個象限各一個圓角窗，外框寬 ${BASE_FRAME} mm，十字寬 ${BASE_CROSS} mm，窗角 R${BASE_WINDOW_R}。B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
+    <p class="note">A1 底板 ${state.base}×${state.base}×${state.baseT}，外框四角 R10，目前是${baseWinLabel(state.baseWin)}。外框寬 ${BASE_FRAME} mm、十字寬 ${BASE_CROSS} mm，邊長一改，窗跟著這兩個尺寸縮放。${state.baseWin === 'round' ? `圓窗直徑 ${baseWindowSize(state.base).size.toFixed(0)} mm，圓心在象限方格中心。` : state.baseWin === 'truss' ? `對角肋寬 ${BASE_RIB} mm，三角窗角 R${BASE_TRUSS_R}。四條肋合起來是一個大 X。` : `方窗 ${baseWindowSize(state.base).size.toFixed(0)}×${baseWindowSize(state.base).size.toFixed(0)}，窗角 R${BASE_WINDOW_R}。`}B1–B3 壁板與 A2 補強片仍是 ${state.thickness} mm，插進 A1 的榫長 ${state.baseT} mm，槽寬 ${state.slotFit} mm。</p>
     <p class="note">出線孔在標了「B2 上·出線」的壁板上，開在中線右側 ${spec.wire.x0}–${spec.wire.x1} mm（寬 ${spec.wire.w} mm、高 ${spec.wire.h} mm）。靠插槽留 3 mm 木料，靠 A2 也至少留 3 mm。離 A1 底板頂面 ${(spec.wire.y0 - spec.baseT).toFixed(0)}–${(spec.wire.y1 - spec.baseT).toFixed(0)} mm，下緣高過 A3 柱腳框。上緣沒有再抬高，離下方 B4 底緣只剩 3 mm。</p>
     <p class="note">齒輪底板 ${spec.stack.gearLayers} 片，每片 ${spec.stack.gearEach} mm，總厚 ${spec.stack.gearTotal} mm（厚度已量測）。D1 齒輪底板・加長才往尾端加長 80 mm，全長 270、後段寬 50；上板長 190，不加長。D2 尾桿厚 ${BOOM.thick} mm，底面貼在 D1 頂面（z ${spec.stack.zLowerTop.toFixed(1)}），頂面與上板齊平（z ${spec.stack.zGearTop.toFixed(1)}）。</p>
     <p class="note">${spec.turnNote} C2 十字方向不再開孔。C3 方孔套住壁板頂端四個榫（寬 20 mm、長 ${state.deckT} mm），不用另外開槽，C2 壓在榫頂上面。偏航可以轉滿一圈。上框鋼板厚 ${FRAME_STEEL} mm、上下框空隙是估計值，拿到轉盤後請量測確認：木螺絲頭約 ${WOOD_HEAD} mm，要放得進上下框空隙。螺絲規格見下方清單。</p>
     <p class="note">${state.yawType === 'bearing' ? '目前是軸承轉軸版，只是概念：兩顆 KFL08 相距約 90，夾 Ø8 鋼軸，裝在 70×70 盒裡。孔距 37 或 36 都待確認，沒有正式雷切檔。' : '目前是 3 寸轉盤版。'} 待確認：${spec.pending.join('；')}。</p>
-    <p class="note">塔重 <b data-k="tower">${Math.round(spec.towerMass)}</b> g，整機 <b data-k="total">${Math.round(spec.totalMass)}</b> g（密度 ${state.density} g/cm³，上半部沿用 ${Math.round(spec.upper)} g）。4 m/s 塔頂撓度 <b data-k="defl">${spec.deflTop.toFixed(3)}</b> mm。葉尖離底板 ${cl.abovePlate.toFixed(0)} mm，扣彎曲預留後 ${cl.abovePlateAfter.toFixed(0)} mm。葉根後緣距齒輪前緣 ${cl.rootGap.toFixed(1)} mm。</p>
+    <p class="note">塔重 <b data-k="tower">${Math.round(spec.towerMass)}</b> g，整機 <b data-k="total">${Math.round(spec.totalMass)}</b> g（密度 ${state.density} g/cm³，上半部沿用 ${Math.round(spec.upper)} g）。A1 底板 ${Math.round(spec.wood['A1 底板'])} g。4 m/s 正前方 ${spec.sf[4].SF0.toFixed(2)}（加 1 kg ${spec.sf[4].SF1.toFixed(2)}），斜 45° ${spec.sf[4].SF45_0.toFixed(2)}（加 1 kg ${spec.sf[4].SF45_1.toFixed(2)}）。4 m/s 塔頂撓度 <b data-k="defl">${spec.deflTop.toFixed(3)}</b> mm。葉尖離底板 ${cl.abovePlate.toFixed(0)} mm，扣彎曲預留後 ${cl.abovePlateAfter.toFixed(0)} mm。葉根後緣距齒輪前緣 ${cl.rootGap.toFixed(1)} mm。</p>
     <table class="compare"><thead><tr><th></th><th>目前</th><th>calcD.json 原假設（隔板 4、葉長 380、輪轂 480、塔頂 80）</th></tr></thead><tbody>
       <tr><td>塔重 g</td><td>${Math.round(spec.towerMass)}</td><td>${Math.round(ref.towerMass)}</td></tr>
       <tr><td>整機 g</td><td>${Math.round(spec.totalMass)}</td><td>${Math.round(ref.totalMass)}</td></tr>

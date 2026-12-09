@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.4 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.5 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.4';
+export const VERSION = '1.2.5';
 
 export const HUB_R = 35;
 export const OVERHANG = 177.5;          // 轉動面到偏航軸
@@ -32,6 +32,8 @@ export const BASE_CORNER_R = 10;
 export const BASE_FRAME = 30;
 export const BASE_CROSS = 80;
 export const BASE_WINDOW_R = 25;
+export const BASE_RIB = 20;
+export const BASE_TRUSS_R = 8;
 export const DIA_TENON_W = 10;
 export const DIA_HOLE = 20;
 export const WIRE = {h: 20};
@@ -85,6 +87,7 @@ export const DEFAULTS = {
   hubZ: 507,
   shaftD: 7,
   yawType: 'turntable',
+  baseWin: 'square',
   deckT: 7,
   shaftAbove: 500,
   gearWid: 100,
@@ -169,11 +172,106 @@ export function baseTenonArea(slotFit) {
   return 4 * slotFit * ((COL_TENON_W + 0.4) + (GUSSET_TENON + 0.4));
 }
 
-/** A1 實際板面積，mm²。外框圓角、四個圓角窗和榫槽都扣掉，不再乘 0.70。 */
-export function baseNetAreaMm2(base, slotFit) {
+function loopArea(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const j = (i + 1) % pts.length;
+    a += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+  }
+  return Math.abs(a) / 2;
+}
+
+/** 圓角封閉折線。方窗仍用 make.mjs 的 roundedRect，這裡只給三角桁架窗。 */
+export function filletLoop(pts, radius, segs = 8) {
+  const n = pts.length;
+  const out = [];
+  const steps = Math.max(3, segs);
+  for (let i = 0; i < n; i++) {
+    const prev = pts[(i + n - 1) % n], cur = pts[i], next = pts[(i + 1) % n];
+    const v1x = prev[0] - cur[0], v1y = prev[1] - cur[1];
+    const v2x = next[0] - cur[0], v2y = next[1] - cur[1];
+    const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+    const u1x = v1x / l1, u1y = v1y / l1, u2x = v2x / l2, u2y = v2y / l2;
+    let cos = Math.max(-1, Math.min(1, u1x * u2x + u1y * u2y));
+    const ang = Math.acos(cos);
+    const t = radius / Math.tan(ang / 2);
+    const tUse = Math.min(t, l1 * 0.45, l2 * 0.45);
+    const rUse = tUse * Math.tan(ang / 2);
+    const p1 = [cur[0] + u1x * tUse, cur[1] + u1y * tUse];
+    const p2 = [cur[0] + u2x * tUse, cur[1] + u2y * tUse];
+    const bx = u1x + u2x, by = u1y + u2y;
+    const bl = Math.hypot(bx, by) || 1;
+    const dist = rUse / Math.sin(ang / 2);
+    const cx = cur[0] + (bx / bl) * dist, cy = cur[1] + (by / bl) * dist;
+    const a1 = Math.atan2(p1[1] - cy, p1[0] - cx);
+    let da = Math.atan2(p2[1] - cy, p2[0] - cx) - a1;
+    while (da <= -Math.PI) da += Math.PI * 2;
+    while (da > Math.PI) da -= Math.PI * 2;
+    for (let k = 0; k <= steps; k++) {
+      const a = a1 + da * (k / steps);
+      out.push([cx + rUse * Math.cos(a), cy + rUse * Math.sin(a)]);
+    }
+  }
+  return out;
+}
+
+/** 圓窗與三角桁架窗。方窗回空陣列，改走原來的圓角矩形，頂點才和 v1.2.4 一樣。 */
+export function baseStyleWindows(base, style = 'square') {
+  const g = baseWindowSize(base);
+  if (g.size < 8 || style === 'square') return [];
+  if (style === 'round') {
+    const c = (g.inner + g.outer) / 2, rad = g.size / 2;
+    const out = [];
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const pts = [];
+      const n = 64;
+      for (let i = 0; i < n; i++) {
+        const a = 2 * Math.PI * i / n;
+        pts.push([sx * c + rad * Math.cos(a), sy * c + rad * Math.sin(a)]);
+      }
+      out.push(pts);
+    }
+    return out;
+  }
+  const off = (BASE_RIB / 2) * Math.SQRT2;
+  const inn = g.inner, outE = g.outer;
+  if (outE - inn - off < BASE_TRUSS_R * 3) return [];
+  const tris = [];
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const X = (v) => sx * v, Y = (v) => sy * v;
+    let upper = [
+      [X(inn), Y(inn + off)],
+      [X(inn), Y(outE)],
+      [X(outE - off), Y(outE)],
+    ];
+    let lower = [
+      [X(inn + off), Y(inn)],
+      [X(outE), Y(outE - off)],
+      [X(outE), Y(inn)],
+    ];
+    if (sx * sy < 0) { upper.reverse(); lower.reverse(); }
+    tris.push(filletLoop(upper, BASE_TRUSS_R, 8));
+    tris.push(filletLoop(lower, BASE_TRUSS_R, 8));
+  }
+  return tris;
+}
+
+export function baseWinLabel(style = 'square') {
+  if (style === 'round') return '圓窗';
+  if (style === 'truss') return '三角桁架窗';
+  return '方窗';
+}
+
+/** A1 實際板面積，mm²。方窗沿用圓角矩形公式，才和 v1.2.4 的重量一致。 */
+export function baseNetAreaMm2(base, slotFit, style = 'square') {
   const g = baseWindowSize(base);
   const outline = roundRectArea(base, base, BASE_CORNER_R);
-  const wins = g.size > 1 ? 4 * roundRectArea(g.size, g.size, g.r) : 0;
+  let wins = 0;
+  if (g.size > 1) {
+    if (style === 'round') wins = 4 * Math.PI * (g.size / 2) ** 2;
+    else if (style === 'truss') wins = baseStyleWindows(base, 'truss').reduce((s, p) => s + loopArea(p), 0);
+    else wins = 4 * roundRectArea(g.size, g.size, g.r);
+  }
   return outline - wins - baseTenonArea(slotFit);
 }
 export function round3(v) { return Math.round(v * 1000) / 1000; }
@@ -326,6 +424,7 @@ export function sanitize(input = {}) {
   p.diaphragms = Math.round(p.diaphragms);
   p.gear = p.gear === '30' ? '30' : '25';
   p.yawType = p.yawType === 'bearing' ? 'bearing' : 'turntable';
+  p.baseWin = p.baseWin === 'round' || p.baseWin === 'truss' ? p.baseWin : 'square';
   p.thickness = round1(p.thickness);
   p.slotFit = round1(p.slotFit);
   p.tube = round1(p.tube);
@@ -420,7 +519,7 @@ export function compute(input = {}, opt = {}) {
   const cm3 = (mm3) => mm3 / 1000;
   const openArea = 20 * 8 + Math.PI * 10 * 10;
   const deckNet = DECK * DECK - openArea;
-  const baseMm2 = legacy ? p.base * p.base * 0.70 : baseNetAreaMm2(p.base, p.slotFit);
+  const baseMm2 = legacy ? p.base * p.base * 0.70 : baseNetAreaMm2(p.base, p.slotFit, legacy ? 'square' : p.baseWin);
   const wood = {
     'B1–B3 壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
     'B4 隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
@@ -448,9 +547,11 @@ export function compute(input = {}, opt = {}) {
   const thrust = (v, ct = CT) => 0.5 * RHO_AIR * area * v * v * ct;
   const Hm = p.hubZ / 1000;
   const bm = (p.base / 2) / 1000;
+  const bm45 = ((p.base / 2 - BASE_CORNER_R) * Math.SQRT2 + BASE_CORNER_R) / 1000;
   const sfAt = (v, ballast = 0, ct = CT) => (totalMass / 1000 + ballast) * 9.81 * bm / (thrust(v, ct) * Hm);
+  const sfAt45 = (v, ballast = 0, ct = CT) => (totalMass / 1000 + ballast) * 9.81 * bm45 / (thrust(v, ct) * Hm);
   const sf = {};
-  for (const v of [1, 2, 3, 4, 5]) sf[v] = {T: thrust(v), SF0: sfAt(v, 0), SF1: sfAt(v, 1)};
+  for (const v of [1, 2, 3, 4, 5]) sf[v] = {T: thrust(v), SF0: sfAt(v, 0), SF1: sfAt(v, 1), SF45_0: sfAt45(v, 0), SF45_1: sfAt45(v, 1)};
 
   const I = (OUT ** 4 - INN ** 4) / 12;
   const EI = E_MPA * I;                         // N·mm²
