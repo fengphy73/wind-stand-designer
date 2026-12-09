@@ -299,7 +299,7 @@ export function screwList(p) {
       qty: 4, nuts: 0,
       dir: '由下往上',
       nut: '無',
-      note: `十字 Ø3 導孔。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
+      note: `十字 Ø3 導孔。裝好後可從 C3、C2 的十字 Ø12 孔由下往上鎖。鋼板厚按 ${FRAME_STEEL} mm 估計，螺絲尖離 C1 頂面 ${b.tipToTop.toFixed(1)} mm。`,
     },
     {
       where: '轉盤下框鎖 C2 轉盤下板，螺帽在 C3 柱頂板',
