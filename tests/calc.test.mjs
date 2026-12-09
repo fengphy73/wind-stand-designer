@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.4', '版本 ' + VERSION);
+ok(VERSION === '1.2.5', '版本 ' + VERSION);
 ok(d.l2Clearance.gapFlat.toFixed(2) === '10.05' && d.turnNote.includes('7.6') && d.turnNote.includes('10.05'), `六角孔旁木料 ${d.l2Clearance.gapFlat.toFixed(3)}；${d.turnNote}`);
 ok(GEAR_LAYERS === 2 && d.params.gearPlateT === 5 && d.stack.gearTotal === 10, `齒輪底板 ${d.stack.gearLayers} 片 × ${d.stack.gearEach} mm，總厚 ${d.stack.gearTotal}`);
 ok(!d.pending.join('').includes('單層厚') && !d.pending.join('').includes('厚 5') && d.pending.join('').includes('寬 100') && d.pending.join('').includes('內框'), '厚度已不是待確認，寬度與內框仍是');
@@ -55,6 +55,11 @@ ok(Math.abs(baseCm2 - 1044) < 1, `A1 實際板面積 ${baseCm2.toFixed(1)} cm²`
 ok(Math.abs(d.wood['A1 底板'] - baseCm2 * d.baseT / 10 * d.params.density) < 0.1, `A1 底板重 ${d.wood['A1 底板'].toFixed(1)} g`);
 ok(Math.abs(d.totalMass - 1633.2) < 1, `整機 ${d.totalMass.toFixed(1)} g`);
 ok(Math.abs(d.sf[4].SF0 - 1.423) < 0.005 && Math.abs(d.sf[4].SF1 - 2.294) < 0.005, `4 m/s ${d.sf[4].SF0.toFixed(3)}，加 1 kg ${d.sf[4].SF1.toFixed(3)}`);
+ok(d.params.baseWin === 'square' && Math.abs(d.sf[4].SF45_0 - 1.986) < 0.01 && Math.abs(d.sf[4].SF45_1 - 3.201) < 0.01, `預設方窗，斜 45° ${d.sf[4].SF45_0.toFixed(3)}／加 1 kg ${d.sf[4].SF45_1.toFixed(3)}`);
+for (const [style, a1, total, sf0, sf1] of [['round', 553.1, 1711.3, 1.491, 2.362], ['truss', 545.2, 1703.4, 1.484, 2.355]]) {
+  const s = compute({baseWin: style});
+  ok(Math.abs(s.wood['A1 底板'] - a1) < 0.15 && Math.abs(s.totalMass - total) < 0.2 && Math.abs(s.sf[4].SF0 - sf0) < 0.005 && Math.abs(s.sf[4].SF1 - sf1) < 0.005, `${style} A1 ${s.wood['A1 底板'].toFixed(1)} g 整機 ${s.totalMass.toFixed(1)} g 正前方 ${s.sf[4].SF0.toFixed(3)}／${s.sf[4].SF1.toFixed(3)}`);
+}
 const b500 = compute({base: 500});
 ok(b500.totalMass > d.totalMass && b500.sf[4].SF0 > d.sf[4].SF0, `底板 500：4 m/s ${b500.sf[4].SF0.toFixed(3)}、5 m/s ${b500.sf[5].SF0.toFixed(3)}，整機 ${Math.round(b500.totalMass)} g`);
 const g30 = compute({gear: '30'});

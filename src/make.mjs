@@ -3,7 +3,7 @@ import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
   HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
-  BASE_CORNER_R, BASE_CROSS, baseWindowSize,
+  BASE_CORNER_R, BASE_CROSS, baseWindowSize, baseStyleWindows, baseWinLabel,
 } from './calc.mjs';
 
 export {BASE_CORNER_R};
@@ -158,7 +158,8 @@ export function laserParts(spec) {
 
   const feat = baseFeatures(spec);
   const engrave = [...feat.bags, {kind: 'cross', x: 0, y: 0, s: 12}, {kind: 'text', text: `A1 ${spec.params.base}×${spec.params.baseT}`, x: 0, y: 28}];
-  push(part('base', `A1 底板 ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, feat.outline, [...feat.columnSlots, ...feat.gussetSlots, ...feat.windows], engrave, 'A1'));
+  const winLabel = baseWinLabel(spec.params.baseWin);
+  push(part('base', `A1 底板・${winLabel} ${spec.params.base}×${spec.params.base}×${spec.params.baseT}`, 1, feat.outline, [...feat.columnSlots, ...feat.gussetSlots, ...feat.windows], engrave, 'A1'));
 
   const wOut = wallOutline(spec);
   for (let i = 0; i < 2; i++) push(part('wall-slot-' + i, 'B1 壁板・有槽', 1, wOut, wallHoles(spec, 'slot'), [{kind: 'text', text: 'B1 上·槽', x: 0, y: spec.wallLen - 14}], 'B1'));
@@ -250,8 +251,9 @@ export function baseFeatures(spec) {
     else gussetSlots.push(rect(sx > 0 ? gt0 : -gt1, -slotT / 2, sx > 0 ? gt1 : -gt0, slotT / 2));
   }
   const win = baseWindowSize(spec.params.base);
+  const style = spec.params.baseWin === 'round' || spec.params.baseWin === 'truss' ? spec.params.baseWin : 'square';
   const windows = [];
-  if (win.size >= 4) {
+  if (win.size >= 4 && style === 'square') {
     for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const x0 = sx > 0 ? win.inner : -win.outer;
       const y0 = sy > 0 ? win.inner : -win.outer;
@@ -259,6 +261,8 @@ export function baseFeatures(spec) {
       const y1 = sy > 0 ? win.outer : -win.inner;
       windows.push(roundedRect(x0, y0, x1, y1, win.r));
     }
+  } else if (win.size >= 4) {
+    for (const poly of baseStyleWindows(spec.params.base, style)) windows.push(ccw(poly));
   }
   const bags = sandbagMarks(half, gt1);
   const columnGap = windows.length ? minGap(columnSlots, windows) : Infinity;
@@ -273,8 +277,8 @@ export function baseFeatures(spec) {
 /** 榫槽離窗不到 10 mm，或 A3 套框碰到窗時，給頁面用的警告。門檻不另調。 */
 export function baseCutWarnings(tenonGap, collarGap) {
   const warnings = [];
-  if (tenonGap < 10) warnings.push(`A1 底板的榫槽離圓角窗最近 ${tenonGap.toFixed(1)} mm，不到 10 mm。`);
-  if (collarGap < 0.05) warnings.push(`A3 柱腳框 ${COLLAR}×${COLLAR} 的範圍碰到 A1 底板的圓角窗。`);
+  if (tenonGap < 10) warnings.push(`A1 底板的榫槽離窗最近 ${tenonGap.toFixed(1)} mm，不到 10 mm。`);
+  if (collarGap < 0.05) warnings.push(`A3 柱腳框 ${COLLAR}×${COLLAR} 的範圍碰到 A1 底板的窗。`);
   return warnings;
 }
 
@@ -773,7 +777,7 @@ export function buildLaserSolids(M, spec) {
 
   // 底板 z=0..T，輪廓在 XY（本地 y 就是世界 Y）
   const baseT = spec.baseT;
-  add('base', [byId.base.outline, ...byId.base.holes], baseT, mat4([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]), 'A1 底板');
+  add('base', [byId.base.outline, ...byId.base.holes], baseT, mat4([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]), `A1 底板・${baseWinLabel(spec.params.baseWin)}`);
 
   // 壁板：輪廓 (v→本地 x，高度→本地 y)，擠出厚度後立到四面。
   // 未旋轉時本地 x→世界 X、本地 y→世界 Z、厚度→世界 +Y，外側面在 +Y。
