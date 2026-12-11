@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.11 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.12 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.11';
+export const VERSION = '1.2.12';
 
 export const HUB_R = 35;
 export const OVERHANG = 170;            // 轉動面到偏航軸。整組偏航頭比 102.5 時往尾端 7.5 mm
@@ -25,6 +25,8 @@ export const GEAR_OD_80 = 82;            // 80 齒外徑，半徑 41，齒頂 = 
 export const GUSSET_LEG = 110;
 export const GUSSET_H = 115;
 export const GUSSET_TENON = 40;
+export const GUSSET_FOOT_H = 40;
+export const GUSSET_POST_W = 20;
 export const COLLAR = 70;
 export const COL_TENON_W = 20;
 /** A1 外框圓角、外框寬、十字全寬、象限窗圓角。邊長 400–600 時這四個數固定。 */
@@ -172,6 +174,14 @@ export function baseWindowSize(base) {
   const size = outer - inner;
   const r = Math.min(BASE_WINDOW_R, Math.max(0, size / 2));
   return {half, inner, outer, size, frame: BASE_FRAME, cross: BASE_CROSS, r};
+}
+
+/** A2 雷切面積，mm²。腳 110×40、立柱 20×75、10×10 斜切的一半，扣掉柱腳缺口，再加上榫。 */
+export function gussetAreaMm2(tube, thickness, baseT) {
+  const clearX = (COLLAR - tube) / 2 + 0.3;
+  const clearY = thickness + 0.2;
+  const body = GUSSET_LEG * GUSSET_FOOT_H + GUSSET_POST_W * (GUSSET_H - GUSSET_FOOT_H) + 50 - clearX * clearY;
+  return body + GUSSET_TENON * baseT;
 }
 
 /** 八個榫槽的開口面積，mm²。立柱槽 4、補強片槽 4，寬度含 0.4 mm 配合。 */
@@ -594,7 +604,7 @@ export function compute(input = {}, opt = {}) {
     'B1–B3 壁板': cm3((OUT * OUT - INN * INN) * Lcol) * rho,
     'B4 隔板': nDia * cm3((INN * INN - Math.PI * holeR * holeR) * T) * rho,
     'A1 底板': cm3(baseMm2 * baseTop) * rho,
-    'A2 補強片': 4 * cm3((GUSSET_LEG * GUSSET_H / 2) * T) * rho,
+    'A2 補強片': 4 * cm3((legacy ? GUSSET_LEG * GUSSET_H / 2 : gussetAreaMm2(OUT, T, baseTop)) * T) * rho,
     'A3 柱腳框': cm3((COLLAR * COLLAR - (OUT + 0.4) * (OUT + 0.4)) * T) * rho,
     '木工膠': GLUE_G,
   };
@@ -664,9 +674,12 @@ export function compute(input = {}, opt = {}) {
     if (!legacy && z >= st.zL2Bot) return Math.hypot(GEAR_FRONT_X, p.gearWid / 2);
     if (legacy && z >= zT - 2 * T) return squareReach(topSize / 2, Math.PI / 4);
     const col = squareReach(OUT / 2, Math.PI / 4);
-    if (z >= baseTop + GUSSET_H) return col;
-    const t = (baseTop + GUSSET_H - z) / GUSSET_H;
-    return Math.max(col, OUT / 2 + GUSSET_LEG * t);
+    const h = z - baseTop;
+    if (h >= GUSSET_H) return col;
+    let ext = GUSSET_POST_W;
+    if (h <= GUSSET_FOOT_H) ext = GUSSET_LEG;
+    else if (h <= 50) ext = 30 + (GUSSET_POST_W - 30) * ((h - GUSSET_FOOT_H) / 10);
+    return Math.max(col, OUT / 2 + ext);
   }
   let hMin = Infinity, hAt = null, vMin = Infinity;
   const tipZ = p.hubZ - Rmm;

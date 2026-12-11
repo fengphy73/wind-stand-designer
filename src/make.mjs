@@ -106,14 +106,16 @@ export function diaphragmPoly(spec) {
 }
 
 export function gussetPoly(spec) {
-  const L = GUSSET_LEG, H = GUSSET_H, tw = GUSSET_TENON;
   const tab = spec.baseT;
-  const x0 = (L - tw) / 2, x1 = x0 + tw;
+  // 榫固定在離柱面 35～75，不跟腳長連動，A1 的榫槽才維持不變。
+  const x0 = 35, x1 = x0 + GUSSET_TENON;
   // 套框比柱面外伸 (COLLAR-OUT)/2。補強片底角讓出這一段，避免和套框佔同一塊木料。
   const clearX = (COLLAR - spec.OUT) / 2 + 0.3;
   const clearY = spec.T + 0.2;
   return ccw([
-    [clearX, 0], [x0, 0], [x0, -tab], [x1, -tab], [x1, 0], [L, 0], [0, H], [0, clearY], [clearX, clearY],
+    [clearX, 0], [x0, 0], [x0, -tab], [x1, -tab], [x1, 0],
+    [GUSSET_LEG, 0], [GUSSET_LEG, 40], [30, 40], [20, 50], [20, GUSSET_H], [0, GUSSET_H],
+    [0, clearY], [clearX, clearY],
   ]);
 }
 
@@ -832,7 +834,7 @@ export function buildLaserSolids(M, spec) {
   {
     const src = byId['gus-0'];
     const proto = extrude(M, [src.outline], T);
-    // 輪廓 x=0..110 徑向、y=0..115 高度、榫在 y 負。擠出在 z。
+    // 輪廓 x 從柱面往外、y 從底板頂面往上，榫在 y 負。擠出在 z。
     // 要把它立到 +Y：徑向沿 Y、厚度沿 X、底部在 z=T。
     // 本地 x→世界 Y，本地 y→世界 Z，本地 z→世界 X。
     const m = mat4([0, 0, 1, 1, 0, 0, 0, 1, 0], [-(T / 2), spec.OUT / 2, T]);

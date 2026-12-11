@@ -1,6 +1,7 @@
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import Module from 'manifold-3d';
-import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, upperBolt, M4_NUT_H, BOLT_UPPER} from '../src/calc.mjs';
+import {compute, GEAR_FRONT_X, GEAR_PLATE, BOOM, TURN, upperBolt, M4_NUT_H, BOLT_UPPER, gussetAreaMm2} from '../src/calc.mjs';
 import {laserParts, laserSvgs, layoutSheets, sheetBounds, wallOutline, buildPrinted, buildLaserSolids, gearCorrectionSvg, SHEET_MARGIN, SHEET_GAP, BASE_CORNER_R, BASE_CORNER_SEGS, baseFeatures, baseCutWarnings, fitWarnings, hex} from '../src/make.mjs';
 import {edgeCheck, binarySTL} from '../src/mesh.mjs';
 import {frontView, l2ZoneSvg, sideView, topView, sfChart, wireZoneSvg, STEPS} from '../src/draw.mjs';
@@ -18,6 +19,9 @@ ok(ids7.length === 4 && ['base', 'upper', 'l1', 'l2'].every(id => ids7.includes(
 ok(g5.sheets.some(s => s.items.some(i => i.part.id === 'gear-lower')), '加長下板有排進 5 mm 板');
 const gus = g5.sheets.flatMap(s => s.items).find(i => i.part.id === 'gus-0').part;
 ok(Math.abs(gus.h - (115 + 7)) < 0.2 || Math.abs(gus.w - (115 + 7)) < 0.2, `補強片含 7 mm 底板榫，外框 ${gus.w.toFixed(1)}×${gus.h.toFixed(1)}`);
+const hasPt = (x, y) => gus.outline.some(p => Math.abs(p[0] - x) < 0.02 && Math.abs(p[1] - y) < 0.02);
+ok(hasPt(110, 0) && hasPt(110, 40) && hasPt(30, 40) && hasPt(20, 50) && hasPt(20, 115) && hasPt(0, 115) && hasPt(35, -7) && hasPt(75, -7), 'A2 腳、立柱、斜切與榫');
+ok(Math.abs(gussetAreaMm2(50, 5, 7) - 6176.44) < 0.1, `A2 含榫面積 ${gussetAreaMm2(50, 5, 7).toFixed(2)}`);
 const names = g5.sheets.flatMap(s => s.items.map(i => i.part.name));
 ok(names.filter(n => n.includes('壁板')).length === 4, '壁板 4 片');
 ok(names.filter(n => n === 'B4 隔板').length === 2, 'B4 隔板 2 片（另有備品）');
@@ -90,6 +94,8 @@ const leftBottom = Math.min(...at(spec.body0).filter(p => p[0] < 0).map(p => p[0
 ok(Math.abs(rightBottom - (spec.OUT / 2 - spec.T)) < 0.1 && Math.abs(leftBottom + spec.OUT / 2) < 0.1, `指接左右錯開：右緣下端 ${rightBottom}（缺口）、左緣下端 ${leftBottom}（指）`);
 
 const basePart = laserParts(spec).find(p => p.id === 'base');
+const a1Hash = createHash('sha256').update(JSON.stringify({o: basePart.outline, h: basePart.holes, e: basePart.eng})).digest('hex');
+ok(a1Hash === '49eff9d059b316a7472eaa89dfde1f41fbcf7f05db7f96fdb559cfe20aa67d16', 'A1 底板與 v1.2.11 逐點相同');
 ok(Math.abs(basePart.w - spec.params.base) < 0.05 && Math.abs(basePart.h - spec.params.base) < 0.05, `A1 外框 ${basePart.w.toFixed(2)}×${basePart.h.toFixed(2)}`);
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;

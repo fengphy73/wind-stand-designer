@@ -29,6 +29,16 @@ export const STEPS = [
   '加長輪轂套上主軸（孔徑請依實測），三片葉片鎖在輪轂圓盤上。導線從 B2 出線孔拉出，標明正負極。',
 ];
 
+function gussetSide(face, zB) {
+  const s = face >= 0 ? 1 : -1;
+  const x = (dx) => face + s * dx;
+  const z = (h) => zB + h;
+  return [
+    [x(0), z(0)], [x(GUSSET_LEG), z(0)], [x(GUSSET_LEG), z(40)], [x(30), z(40)],
+    [x(20), z(50)], [x(20), z(GUSSET_H)], [x(0), z(GUSSET_H)],
+  ];
+}
+
 function frame(vb, title, body) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="100%" height="100%">
 <title>${esc(title)}</title>
@@ -108,10 +118,9 @@ export function sideView(spec, yaw = 0) {
   d.poly([[-spec.INN / 2, zB], [spec.INN / 2, zB], [spec.INN / 2, spec.colTop], [-spec.INN / 2, spec.colTop]], 'fill="#f6f3ec" stroke="none"');
   // 隔板
   for (const z of spec.diaZ) d.line([-spec.INN / 2, z], [spec.INN / 2, z], 'stroke="#6a4b2b" stroke-width="3"');
-  // 補強（側視看到前後兩片的外廓）
-  const go = spec.OUT / 2 + GUSSET_LEG;
-  d.poly([[spec.OUT / 2, zB], [go, zB], [spec.OUT / 2, zB + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2" fill-opacity="0.85"');
-  d.poly([[-spec.OUT / 2, zB], [-go, zB], [-spec.OUT / 2, zB + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2" fill-opacity="0.85"');
+  // 補強（側視看到迎風、順風兩片的外廓）
+  d.poly(gussetSide(spec.OUT / 2, zB), 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2" fill-opacity="0.85"');
+  d.poly(gussetSide(-spec.OUT / 2, zB), 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2" fill-opacity="0.85"');
   // 塔頂
   const slab = (x0, x1, z0, z1, fill) => d.poly([[x0 * yawC, z0], [x1 * yawC, z0], [x1 * yawC, z1], [x0 * yawC, z1]], `fill="${fill}" stroke="#6a4b2b" stroke-width="1.2"`);
   if (spec.stack) {
@@ -169,8 +178,8 @@ export function frontView(spec) {
   d.poly([[-spec.OUT / 2, zB], [spec.OUT / 2, zB], [spec.OUT / 2, spec.colTop], [-spec.OUT / 2, spec.colTop]], 'fill="#d7b98a" stroke="#6a4b2b" stroke-width="1.5"');
   d.poly([[-65, spec.stack.zL2Bot], [65, spec.stack.zL2Bot], [65, spec.stack.zGearTop], [-65, spec.stack.zGearTop]], 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2" fill-opacity="0.9"');
   // 左右補強
-  d.poly([[-spec.OUT / 2, zB], [-spec.OUT / 2 - GUSSET_LEG, zB], [-spec.OUT / 2, zB + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2"');
-  d.poly([[spec.OUT / 2, zB], [spec.OUT / 2 + GUSSET_LEG, zB], [spec.OUT / 2, zB + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2"');
+  d.poly(gussetSide(-spec.OUT / 2, zB), 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2"');
+  d.poly(gussetSide(spec.OUT / 2, zB), 'fill="#c4a574" stroke="#6a4b2b" stroke-width="1.2"');
   d.circ(0, p.hubZ, p.blade + HUB_R, `fill="none" stroke="${spec.env.tipOver > 0 ? bad : '#1f7a4d'}" stroke-width="3"`);
   d.circ(0, p.hubZ, HUB_R, 'fill="#2f6f9f" stroke="#1d4e73" stroke-width="1.5"');
   for (let k = 0; k < 3; k++) {
@@ -294,8 +303,8 @@ export function explodeView(spec) {
   add(spec.baseT, (d, z0) => d.poly([[-p.base / 2, z0], [p.base / 2, z0], [p.base / 2, z0 + spec.baseT], [-p.base / 2, z0 + spec.baseT]], 'fill="#c4a574" stroke="#6a4b2b"'), `A1 底板・${baseWinLabel(p.baseWin)}`);
   add(GUSSET_H, (d, z0) => {
     d.poly([[-spec.OUT / 2, z0], [spec.OUT / 2, z0], [spec.OUT / 2, z0 + 20], [-spec.OUT / 2, z0 + 20]], 'fill="#d7b98a" stroke="#6a4b2b"');
-    d.poly([[spec.OUT / 2, z0], [spec.OUT / 2 + 70, z0], [spec.OUT / 2, z0 + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b"');
-    d.poly([[-spec.OUT / 2, z0], [-spec.OUT / 2 - 70, z0], [-spec.OUT / 2, z0 + GUSSET_H]], 'fill="#c4a574" stroke="#6a4b2b"');
+    d.poly(gussetSide(spec.OUT / 2, z0), 'fill="#c4a574" stroke="#6a4b2b"');
+    d.poly(gussetSide(-spec.OUT / 2, z0), 'fill="#c4a574" stroke="#6a4b2b"');
   }, 'A2 補強與柱');
   add(36, (d, z0) => {
     d.poly([[-spec.INN / 2, z0], [spec.INN / 2, z0], [spec.INN / 2, z0 + 8], [-spec.INN / 2, z0 + 8]], 'fill="#8d6a3f" stroke="#4a3420"');

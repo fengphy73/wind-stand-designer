@@ -38,7 +38,7 @@ const b590 = compute({base: 590});
 const b600 = compute({base: 600});
 ok(b590.sf[4].SF0 > d.sf[4].SF0 && b590.sf[4].SF0 < b600.sf[4].SF0, `底板 590 的 4 m/s 係數 ${b590.sf[4].SF0.toFixed(2)}，介於預設 440 與 600 之間`);
 
-ok(VERSION === '1.2.11', '版本 ' + VERSION);
+ok(VERSION === '1.2.12', '版本 ' + VERSION);
 {
   const low = lowerBolt(d.params);
   ok(BOLT_LOWER === 14 && low.frame === FRAME_STEEL && Math.abs(low.proudFlush - 3) < 0.05 && Math.abs(low.engageDrop - 2.4) < 0.05 && low.pastC3 < 0, `M4×${BOLT_LOWER} 貼著 C2 時伸出螺帽底 ${low.proudFlush.toFixed(1)} mm，螺帽落到槽底吃入 ${low.engageDrop.toFixed(1)} mm，尖端相對 C3 底面 ${low.pastC3.toFixed(1)} mm`);
@@ -58,10 +58,10 @@ ok(d.env.radiusOk && d.env.topOk && d.env.baseR < 500, `仍在圓柱內：葉尖
 const baseCm2 = baseNetAreaMm2(d.params.base, d.params.slotFit) / 100;
 ok(Math.abs(baseCm2 - 1044) < 1, `A1 實際板面積 ${baseCm2.toFixed(1)} cm²`);
 ok(Math.abs(d.wood['A1 底板'] - baseCm2 * d.baseT / 10 * d.params.density) < 0.1, `A1 底板重 ${d.wood['A1 底板'].toFixed(1)} g`);
-ok(Math.abs(d.totalMass - 1633.2) < 1, `整機 ${d.totalMass.toFixed(1)} g`);
-ok(Math.abs(d.sf[4].SF0 - 1.423) < 0.005 && Math.abs(d.sf[4].SF1 - 2.294) < 0.005, `4 m/s ${d.sf[4].SF0.toFixed(3)}，加 1 kg ${d.sf[4].SF1.toFixed(3)}`);
-ok(d.params.baseWin === 'square' && Math.abs(d.sf[4].SF45_0 - 1.986) < 0.01 && Math.abs(d.sf[4].SF45_1 - 3.201) < 0.01, `預設方窗，斜 45° ${d.sf[4].SF45_0.toFixed(3)}／加 1 kg ${d.sf[4].SF45_1.toFixed(3)}`);
-for (const [style, a1, total, sf0, sf1] of [['round', 553.1, 1711.3, 1.491, 2.362], ['truss', 545.2, 1703.4, 1.484, 2.355]]) {
+ok(Math.abs(d.totalMass - 1631.3) < 1, `整機 ${d.totalMass.toFixed(1)} g`);
+ok(Math.abs(d.sf[4].SF0 - 1.421) < 0.005 && Math.abs(d.sf[4].SF1 - 2.293) < 0.005, `4 m/s ${d.sf[4].SF0.toFixed(3)}，加 1 kg ${d.sf[4].SF1.toFixed(3)}`);
+ok(d.params.baseWin === 'square' && Math.abs(d.sf[4].SF45_0 - 1.983) < 0.01 && Math.abs(d.sf[4].SF45_1 - 3.199) < 0.01, `預設方窗，斜 45° ${d.sf[4].SF45_0.toFixed(3)}／加 1 kg ${d.sf[4].SF45_1.toFixed(3)}`);
+for (const [style, a1, total, sf0, sf1] of [['round', 553.1, 1709.4, 1.489, 2.361], ['truss', 545.2, 1701.5, 1.482, 2.354]]) {
   const s = compute({baseWin: style});
   ok(Math.abs(s.wood['A1 底板'] - a1) < 0.15 && Math.abs(s.totalMass - total) < 0.2 && Math.abs(s.sf[4].SF0 - sf0) < 0.005 && Math.abs(s.sf[4].SF1 - sf1) < 0.005, `${style} A1 ${s.wood['A1 底板'].toFixed(1)} g 整機 ${s.totalMass.toFixed(1)} g 正前方 ${s.sf[4].SF0.toFixed(3)}／${s.sf[4].SF1.toFixed(3)}`);
 }
