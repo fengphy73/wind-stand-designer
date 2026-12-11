@@ -1,8 +1,8 @@
-// 風力發電底座支架設計器 v1.2.12 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.13 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.12';
+export const VERSION = '1.2.13';
 
 export const HUB_R = 35;
 export const OVERHANG = 170;            // 轉動面到偏航軸。整組偏航頭比 102.5 時往尾端 7.5 mm
@@ -176,11 +176,24 @@ export function baseWindowSize(base) {
   return {half, inner, outer, size, frame: BASE_FRAME, cross: BASE_CROSS, r};
 }
 
-/** A2 雷切面積，mm²。腳 110×40、立柱 20×75、10×10 斜切的一半，扣掉柱腳缺口，再加上榫。 */
+function ringArea(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i];
+    const [x2, y2] = pts[(i + 1) % pts.length];
+    s += x * y2 - x2 * y;
+  }
+  return Math.abs(s) / 2;
+}
+
+/** A2 雷切面積，mm²。腳外角與立柱頂都斜切，扣掉柱腳缺口，再加上榫。 */
 export function gussetAreaMm2(tube, thickness, baseT) {
   const clearX = (COLLAR - tube) / 2 + 0.3;
   const clearY = thickness + 0.2;
-  const body = GUSSET_LEG * GUSSET_FOOT_H + GUSSET_POST_W * (GUSSET_H - GUSSET_FOOT_H) + 50 - clearX * clearY;
+  const body = ringArea([
+    [clearX, 0], [GUSSET_LEG, 0], [71, 40], [30, 40], [20, 50], [20, 94], [0, GUSSET_H],
+    [0, clearY], [clearX, clearY],
+  ]);
   return body + GUSSET_TENON * baseT;
 }
 
@@ -676,9 +689,11 @@ export function compute(input = {}, opt = {}) {
     const col = squareReach(OUT / 2, Math.PI / 4);
     const h = z - baseTop;
     if (h >= GUSSET_H) return col;
-    let ext = GUSSET_POST_W;
-    if (h <= GUSSET_FOOT_H) ext = GUSSET_LEG;
+    let ext = 0;
+    if (h <= GUSSET_FOOT_H) ext = GUSSET_LEG + (71 - GUSSET_LEG) * (h / GUSSET_FOOT_H);
     else if (h <= 50) ext = 30 + (GUSSET_POST_W - 30) * ((h - GUSSET_FOOT_H) / 10);
+    else if (h <= 94) ext = GUSSET_POST_W;
+    else ext = GUSSET_POST_W * ((GUSSET_H - h) / (GUSSET_H - 94));
     return Math.max(col, OUT / 2 + ext);
   }
   let hMin = Infinity, hAt = null, vMin = Infinity;

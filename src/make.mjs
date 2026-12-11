@@ -114,7 +114,7 @@ export function gussetPoly(spec) {
   const clearY = spec.T + 0.2;
   return ccw([
     [clearX, 0], [x0, 0], [x0, -tab], [x1, -tab], [x1, 0],
-    [GUSSET_LEG, 0], [GUSSET_LEG, 40], [30, 40], [20, 50], [20, GUSSET_H], [0, GUSSET_H],
+    [GUSSET_LEG, 0], [71, 40], [30, 40], [20, 50], [20, 94], [0, GUSSET_H],
     [0, clearY], [clearX, clearY],
   ]);
 }
