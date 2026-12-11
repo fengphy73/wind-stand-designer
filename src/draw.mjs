@@ -34,8 +34,8 @@ function gussetSide(face, zB) {
   const x = (dx) => face + s * dx;
   const z = (h) => zB + h;
   return [
-    [x(0), z(0)], [x(GUSSET_LEG), z(0)], [x(GUSSET_LEG), z(40)], [x(30), z(40)],
-    [x(20), z(50)], [x(20), z(GUSSET_H)], [x(0), z(GUSSET_H)],
+    [x(0), z(0)], [x(GUSSET_LEG), z(0)], [x(71), z(40)], [x(30), z(40)],
+    [x(20), z(50)], [x(20), z(94)], [x(0), z(GUSSET_H)],
   ];
 }
 
