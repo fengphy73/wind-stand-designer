@@ -1,7 +1,7 @@
 // 雷切輪廓、依板厚分板排版、3D 列印實體。紅線切割、藍線雕刻，單位 mm，不另做縮放。
 import {
   COLLAR, COL_TENON_W, DIA_TENON_W, DIA_HOLE, GUSSET_H, GUSSET_LEG, GUSSET_TENON,
-  HUB_LEN, HUB_R, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
+  HUB_LEN, HUB_DISC_R, HUB_INSERT, HUB_ROD_BACK, ROTOR_X, TURN, BOOM, GEAR_FRONT_X, GEAR_PLATE, GEAR_EXT,
   GEAR_HOLE_XS, STUD_XS, DECK, HEX_CORNER, VERSION, NUT_AF, SOCKET_CHAMFER, DEFAULTS,
   BASE_CORNER_R, BASE_CROSS, baseWindowSize, baseStyleWindows, baseWinLabel,
   LOCK_DIA, LOCK_C, tailSlot, round1,
@@ -736,11 +736,13 @@ export function buildPrinted(M, spec) {
   M.setCircularSegments(48);
   const out = {};
 
-  // 輪轂：圓盤在床上，柄往上。前緣（圓盤底）是轉動面。
-  const disc = Manifold.cylinder(8, HUB_R, HUB_R, 64, false);
-  const shank = Manifold.cylinder(HUB_LEN - 8, 16, 16, 48, false).translate([0, 0, 8]);
-  let hub = disc.add(shank);
-  disc.delete(); shank.delete();
+  // v1.2.14：舊的 75 mm 加長輪轂不再輸出。這裡只做一體輪轂的示意外形（請用葉片壓模設計器輸出 hub-onepiece-N.stl）。
+  // 本地座標 z＝0 是轉動面（連接棒後面），+z 往尾端。圓盤 Ø60 在前，Ø24 圓柱在後，六角孔從後端進 25 mm。
+  const front = HUB_LEN - HUB_ROD_BACK;      // 轉動面前方的長度
+  const disc = Manifold.cylinder(front + 6, HUB_DISC_R, HUB_DISC_R, 64, false).translate([0, 0, -front]);
+  const col = Manifold.cylinder(HUB_ROD_BACK - 6, 12, 12, 48, false).translate([0, 0, 6]);
+  let hub = disc.add(col);
+  disc.delete(); col.delete();
   const across = spec.params.shaftD;
   const hexPts = [];
   for (let i = 0; i < 6; i++) {
@@ -748,18 +750,10 @@ export function buildPrinted(M, spec) {
     hexPts.push([Math.cos(a) * across / 2, Math.sin(a) * across / 2]);
   }
   const hexCs = new M.CrossSection([ccw(hexPts)]);
-  const bore = hexCs.extrude(32).translate([0, 0, HUB_LEN - 30]);
+  const bore = hexCs.extrude(HUB_INSERT + 1).translate([0, 0, HUB_ROD_BACK - HUB_INSERT]);
   hexCs.delete();
   const hub2 = hub.subtract(bore); hub.delete(); bore.delete(); hub = hub2;
-  for (let k = 0; k < 3; k++) {
-    const a = (90 + k * 120) * Math.PI / 180;
-    for (const rad of [22, 30]) {
-      const hx = Math.cos(a) * rad, hy = Math.sin(a) * rad;
-      const hole = Manifold.cylinder(12, 2.1, 2.1, 20, false).translate([hx, hy, -2]);
-      const n = hub.subtract(hole); hub.delete(); hole.delete(); hub = n;
-    }
-  }
-  out.hub = finishPrint(M, hub, '加長輪轂');
+  out.hub = finishPrint(M, hub, '一體輪轂（示意）');
   return out;
 }
 
@@ -906,7 +900,7 @@ export function placePrinted(M, spec, printed) {
     -1, 0, 0, 0,
     ROTOR_X, 0, spec.params.hubZ, 1,
   ]);
-  return [{id: 'hub', name: '加長輪轂', solid: hub, yaw: true, print: printed.hub}];
+  return [{id: 'hub', name: '一體輪轂（示意）', solid: hub, yaw: true, print: printed.hub}];
 }
 
 export function gearCorrectionSvg(spec) {

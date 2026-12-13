@@ -354,7 +354,7 @@ ok(Math.abs((bB.max[2] - bB.min[2]) - BOOM.thick) < 0.2 && Math.abs(bB.min[2] - 
 ok(Math.abs(bB.max[0] - (GEAR_FRONT_X - GEAR_PLATE.len - 20)) < 0.3 && Math.abs((lB.max[0] - lB.min[0]) - (GEAR_PLATE.len + 80)) < 0.5, `尾桿從縮寬處 ${bB.max[0].toFixed(1)} 起，下板長 ${(lB.max[0] - lB.min[0]).toFixed(1)}`);
 for (const s of solids) s.solid.delete();
 const hb = pr.hub.solid.boundingBox();
-ok(Math.abs((hb.max[0] - hb.min[0]) - 70) < 0.2 && Math.abs((hb.max[2] - hb.min[2]) - 75) < 0.2, `輪轂包絡 ${[0, 1, 2].map(i => (hb.max[i] - hb.min[i]).toFixed(1)).join('×')}（直徑 70、長 75）`);
+ok(Math.abs((hb.max[0] - hb.min[0]) - 60) < 0.3 && Math.abs((hb.max[2] - hb.min[2]) - 52) < 0.2 && Math.abs(hb.min[2] + 13) < 0.2, `一體輪轂示意 ${[0, 1, 2].map(i => (hb.max[i] - hb.min[i]).toFixed(1)).join('×')}（Ø60、長 52、轉動面前 13）`);
 ok(!pr.ring && !pr.pin && !pr.mount && pr.hub && Object.keys(pr).join(',') === 'hub', `列印實體 ${Object.keys(pr).join('、')}`);
 ok(!laserParts(spec).some(p => p.id === 'stop' || String(p.name).includes('C4') || p.short === 'C4'), '雷切零件沒有 C4');
 
