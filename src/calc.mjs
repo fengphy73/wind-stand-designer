@@ -1,15 +1,24 @@
-// 風力發電底座支架設計器 v1.2.13 — 幾何與力學（瀏覽器與 Node 共用）
+// 風力發電底座支架設計器 v1.2.14 — 幾何與力學（瀏覽器與 Node 共用）
 // 計算方法沿用方案 D 的 calcD.py：夾板體積 × 密度、推力 Ct=0.8、傾倒力矩、懸臂撓度。
 // 座標：+X 迎風（風輪）、−X 順風（尾翼）、Z 向上、Y 向右。單位 mm、g、N。
 
-export const VERSION = '1.2.13';
+export const VERSION = '1.2.14';
 
 export const HUB_R = 35;
-export const OVERHANG = 170;            // 轉動面到偏航軸。整組偏航頭比 102.5 時往尾端 7.5 mm
-export const ROTOR_X = OVERHANG;         // 轉動面 x
 export const GEAR_FRONT_X = 95;          // 齒輪底板前緣（迎風）。偏航軸在 D1 本地 x = 95
-export const ROTOR_AHEAD = 75;           // 轉動面在底板前緣前方
-export const HUB_LEN = 75;               // 加長輪轂（前緣到後端面）
+// v1.2.14：轉動面改由葉片壓模設計器 v1.6.0 的一體輪轂推算，不再用舊的 75 mm 加長輪轂。
+export const FRAME_FROM_FRONT = 0;       // 齒輪組前框離 D1 前緣（往尾端為正）。待實量，暫抓 0
+export const SHAFT_OUT = 37.5;           // 主軸伸出前框（原 100 mm 六角棒）
+export const ROTOR_SHIFT = 25;           // 葉片往前移：主軸加長 25（125 mm）或一體輪轂加長量 27→52，兩者擇一
+export const HUB_INSERT = 25;            // 一體輪轂六角盲孔深，主軸插到底
+export const HUB_EXT = 27;               // 一體輪轂加長量（葉片設計器預設）
+export const HUB_ROD_BACK = 12 + HUB_EXT; // 連接棒後面（葉片貼這面）離輪轂後端
+export const HUB_LEN = HUB_INSERT + HUB_EXT; // 一體輪轂總長 52
+export const HUB_DISC_R = 30;            // 一體輪轂圓盤 Ø60
+export const ROTOR_AHEAD = SHAFT_OUT - FRAME_FROM_FRONT - HUB_INSERT + HUB_ROD_BACK + ROTOR_SHIFT; // 轉動面在 D1 前緣前方
+export const FRAME_AHEAD = -FRAME_FROM_FRONT; // 前框在 D1 前緣前方（負值＝在後方）
+export const OVERHANG = GEAR_FRONT_X + ROTOR_AHEAD; // 轉動面到偏航軸
+export const ROTOR_X = OVERHANG;         // 轉動面 x
 export const SHAFT_25 = 70;             // 主軸中心在齒輪上板頂面往上
 export const SHAFT_30 = 75;
 export const TURN = {size: 71, thick: 8.8, bore: 35.5, holeD: 4.1, boltR: 41};
@@ -657,7 +666,7 @@ export function compute(input = {}, opt = {}) {
   const deflHub = deflTop + theta * arm;
 
   const te = TE_AT_380 * (p.blade / REF_BLADE);
-  const rootGap = ROTOR_AHEAD - te;
+  const rootGap = ROTOR_AHEAD - FRAME_AHEAD - te; // 葉根後緣到齒輪組前框
   const rootGapAfter = rootGap - BEND_ROOT;
 
   // 包絡
@@ -682,6 +691,8 @@ export function compute(input = {}, opt = {}) {
 
   // 間隙：轉動面整圈取樣，結構用包絡半徑（補強片沿徑向線形外伸）
   function reach(z) {
+    // v1.2.14：齒輪上板以上的齒輪架與發電機也算。寬度未知，暫用齒輪板寬，高到 80 齒齒頂。
+    if (!legacy && z > zGearTop && z <= gearTop) return Math.hypot(GEAR_FRONT_X + Math.max(0, FRAME_AHEAD), p.gearWid / 2);
     if (z < 0 || z > (legacy ? zT : zGearTop)) return 0;
     if (z <= baseTop) return squareReach(p.base / 2, Math.PI / 4); // 底板對角，取最大
     if (!legacy && z >= st.zL2Bot) return Math.hypot(GEAR_FRONT_X, p.gearWid / 2);
@@ -744,6 +755,7 @@ export function compute(input = {}, opt = {}) {
     topTenon, stack: st, nutGap: gap, l2Clearance: l2wood,
     deck: {len: DECK, wid: DECK, thick: legacy ? T : p.deckT, yawFromFront: GEAR_FRONT_X, holes: 4, opening: {w: 8, h: 20}, turnDeg: TURN_DEG},
     turnNote, overhang: OVERHANG, tailSlot: slot, pending: [
+      `齒輪組前框離 D1 前緣暫抓 ${FRAME_FROM_FRONT} mm，待實量。葉片往前 ${ROTOR_SHIFT} mm：主軸改 ${100 + ROTOR_SHIFT} mm，或一體輪轂加長量改 ${HUB_EXT + ROTOR_SHIFT}`,
       '齒輪上板真實孔位還沒量。D1 綠孔暫用 (15/175, ±40)、Ø5，待實量確認',
       'KFL08 孔距 37 或 36、兩顆相距 90、軸承盒 70×70（只在軸承轉軸版）',
       '上框鋼板厚度與上下框空隙是估計值，拿到轉盤後請量測確認',

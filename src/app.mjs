@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import Module from 'manifold-3d';
 import {
   VERSION, DEFAULTS, LIMITS, LABELS, compute, autoFit, referenceCalcD, round1, round2, round3,
-  HUB_R, ROTOR_X, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
+  HUB_R, ROTOR_X, ROTOR_SHIFT, SHAFT_OUT, HUB_EXT, FRAME_FROM_FRONT, CYL_R, CYL_H, TURN, GEAR_FRONT_X, GEAR_PLATE, GEAR_OD_80, BOOM, SHAFT_25, SHAFT_30,
   screwList, FRAME_STEEL, BOLT_LOCK, BOLT_LOWER, BOLT_UPPER, BOLT_D1, BOLT_GEAR, LOCK_DIA, LOCK_C,
   BASE_FRAME, BASE_CROSS, BASE_WINDOW_R, BASE_RIB, BASE_TRUSS_R, baseWinLabel, baseWindowSize,
 } from './calc.mjs';
@@ -16,7 +16,7 @@ const app = $('#app');
 app.innerHTML = `
 <header>
   <h1>風力發電底座支架設計器 <small>v${VERSION}</small></h1>
-  <p>KidWind 2026 亞洲聯賽（台灣版 AESEA v2.4）方案 D：5 mm 夾板雷切 50×50 指接方柱、7 mm 的 A1 底板、偏航轉盤與加長輪轂。預覽和 STL 用同一個網格。</p>
+  <p>KidWind 2026 亞洲聯賽（台灣版 AESEA v2.4）方案 D：5 mm 夾板雷切 50×50 指接方柱、7 mm 的 A1 底板、偏航轉盤，葉片用葉片壓模設計器的一體輪轂。</p>
 </header>
 <main>
   <section class="panel" id="form"></section>
@@ -66,9 +66,7 @@ app.innerHTML = `
       <div id="bom"></div>
       <h3 style="margin:14px 0 6px">螺絲清單</h3>
       <div id="screws"></div>
-      <div class="btns">
-        <button type="button" data-stl="hub">下載加長輪轂 STL（六角孔）</button>
-      </div>
+      <p class="note">v1.2.14 起不再輸出舊的 75 mm 加長輪轂。輪轂請用葉片壓模設計器的一體輪轂（hub-onepiece-N.stl）。葉片要比舊設定再往前 ${ROTOR_SHIFT} mm：主軸六角棒改 ${100 + ROTOR_SHIFT} mm（伸出前框 ${SHAFT_OUT + ROTOR_SHIFT} mm），或主軸不變、一體輪轂加長量改 ${HUB_EXT + ROTOR_SHIFT}。主軸軸承沿用 F687ZZ（7×14×5），六角棒對角 7 mm 剛好放進內孔。</p>
     </section>
   </div>
 </main>`;
@@ -315,7 +313,7 @@ function paint2d() {
     <tr><td>合計</td><td>${Math.round(spec.totalMass)}</td><td>4 m/s 安全係數 ${sf4.toFixed(2)}</td></tr>
     <tr><td>D4 尾翼</td><td>—</td><td>手切，不進雷切。${state.tailLen}×${state.tailH}×${state.tailThick} mm，可用塑膠瓦楞板或其他薄板。</td></tr>
     </tbody></table>
-    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×${BOOM.len}、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。D4 尾翼不在板上。壁板頂端的榫插進 C3 方孔。列印：加長輪轂，六角孔對角 ${state.shaftD} mm。</p>`;
+    <p class="note">雷切 7 mm（${s7.w}×${s7.h}，板邊 ${SHEET_MARGIN} mm、間距 ${SHEET_GAP} mm）：A1 底板 ${state.base}×${state.base}×${state.baseT}、C1、C2、C3，木板各 130×130×${state.deckT}。雷切 5 mm（${s5.w}×${s5.h}）：B1–B3 壁板 4、B4 隔板 ${state.diaphragms}＋備品、A2 四片、A3、D2 尾桿 30×5×${BOOM.len}、D1（5 mm，加長到 270）、D3 兩條。D1 與 D3 就排在這張 5 mm 板上。上板不加長。D4 尾翼不在板上。壁板頂端的榫插進 C3 方孔。列印：一體輪轂請用葉片壓模設計器輸出。</p>`;
   const screws = screwList(spec.params);
   const screwRows = screws.rows.map(r => `<tr><td>${r.where}</td><td>${r.spec}</td><td>${r.qty}</td><td>${r.dir}</td><td>${r.nut}</td><td>${r.note}</td></tr>`).join('');
   const screwTotals = screws.totals.map(t => `<tr><td>${t.spec}</td><td>${t.qty} 顆</td><td>${t.nuts ? t.nuts + ' 顆' : '無'}</td></tr>`).join('');
@@ -410,9 +408,10 @@ function addSchematic() {
   const plate = new THREE.Mesh(new THREE.BoxGeometry(GEAR_PLATE.len, p.gearWid, plateT), new THREE.MeshStandardMaterial({color: 0x8aa0b2, transparent: true, opacity: 0.25, depthWrite: false}));
   plate.position.set(GEAR_FRONT_X - GEAR_PLATE.len / 2, 0, spec.stack.zLowerTop + plateT / 2);
   put(plate, yawG, new THREE.Vector3(0, 0, 3.7));
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(p.shaftD / 2, p.shaftD / 2, 70, 16), new THREE.MeshStandardMaterial({color: 0x667, metalness: 0.6, roughness: 0.3}));
+  const shaftLen = 100 + ROTOR_SHIFT, shaftTip = GEAR_FRONT_X - FRAME_FROM_FRONT + SHAFT_OUT + ROTOR_SHIFT;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(p.shaftD / 2, p.shaftD / 2, shaftLen, 16), new THREE.MeshStandardMaterial({color: 0x667, metalness: 0.6, roughness: 0.3}));
   shaft.rotation.z = Math.PI / 2;
-  shaft.position.set(GEAR_FRONT_X + 10, 0, p.hubZ);
+  shaft.position.set(shaftTip - shaftLen / 2, 0, p.hubZ);
   gear.add(shaft);
   const tooth = new THREE.Mesh(new THREE.CylinderGeometry(GEAR_OD_80 / 2, GEAR_OD_80 / 2, 8, 32), new THREE.MeshStandardMaterial({color: 0x98a8b8}));
   tooth.rotation.z = Math.PI / 2;
